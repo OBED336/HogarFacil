@@ -12,7 +12,7 @@ if (
     !process.env.DATABASE_URL ||
     process.env.LOCAL_DEMO === "1")
 )
-  throw Error("Configura MySQL y SESSION_SECRET para publicar");
+  throw Error("Configura la base de datos y SESSION_SECRET para publicar");
 app.set("trust proxy", 1);
 app.use(
   express.json({ limit: "12kb" }),
@@ -168,7 +168,7 @@ app.post("/api/homes/:id/contact", async (req, res) => {
     req.params.id,
   ]);
   if (!h) fail(404, "Anuncio no disponible");
-  await run("INSERT INTO leads VALUES (?,?,?,?,?)", [
+  await run("INSERT INTO leads (id,home,citizen,message,state) VALUES (?,?,?,?,?)", [
     id(),
     h.id,
     u.id,
@@ -567,7 +567,7 @@ app.post("/api/orders", async (req, res) => {
   );
   const url = order.links?.find((x) => x.rel === "approve")?.href;
   if (!url) fail(502, "Falta la aprobación de PayPal");
-  await run("INSERT INTO orders VALUES (?,?,?,?,?,?)", [
+  await run("INSERT INTO orders (id,agency,product,price,state,expires) VALUES (?,?,?,?,?,?)", [
     order.id,
     u.id,
     p.id,

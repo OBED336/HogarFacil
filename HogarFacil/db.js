@@ -1,11 +1,33 @@
 const { randomUUID } = require("node:crypto");
 const demo = process.env.LOCAL_DEMO === "1";
+const provider = demo ? "sqlite" : (process.env.DB_PROVIDER || "mysql").toLowerCase();
+const pgPlaceholders = (sql) => {
+  let index = 0;
+  return sql.replace(/\?/g, () => "$" + (++index));
+};
 let run, rows;
 if (demo) {
   const { DatabaseSync } = require("node:sqlite");
   const db = new DatabaseSync(process.env.DEMO_DB || "demo.sqlite");
   rows = async (sql, args = []) => db.prepare(sql).all(...args);
   run = async (sql, args = []) => db.prepare(sql).run(...args);
+} else if (provider === "postgres" || provider === "sqlconnect") {
+  if (!process.env.DATABASE_URL)
+    throw Error("Configura DATABASE_URL para PostgreSQL de Firebase SQL Connect");
+  const { Pool, types } = require("pg");
+  types.setTypeParser(20, (value) => Number(value));
+  const db = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: process.env.PGSSLMODE === "require" ? { rejectUnauthorized: false } : undefined,
+  });
+  rows = async (sql, args = []) => (await db.query(pgPlaceholders(sql), args)).rows;
+  run = async (sql, args = []) => {
+    const ignoreDuplicate = /^INSERT IGNORE\b/i.test(sql);
+    let statement = pgPlaceholders(sql.replace(/^INSERT IGNORE\b/i, "INSERT"));
+    if (ignoreDuplicate)
+      statement += " ON CONFLICT DO NOTHING";
+    return db.query(statement, args);
+  };
 } else {
   const db = require("mysql2/promise").createPool(process.env.DATABASE_URL);
   rows = async (sql, args = []) => (await db.execute(sql, args))[0];
@@ -47,11 +69,15 @@ async function init() {
     orders:
       "id VARCHAR(64) PRIMARY KEY, agency VARCHAR(40), product VARCHAR(32), price INT, state VARCHAR(20), expires BIGINT",
   };
-  for (const [t, def] of Object.entries(definitions))
-    await run("CREATE TABLE IF NOT EXISTS " + t + " (" + def + ")");
+  if (provider !== "postgres" && provider !== "sqlconnect")
+    for (const [t, def] of Object.entries(definitions))
+      await run("CREATE TABLE IF NOT EXISTS " + t + " (" + def + ")");
   const insert = demo ? "INSERT OR IGNORE" : "INSERT IGNORE";
   for (const item of plans)
-    await run(insert + " INTO products VALUES (?,?,?,?,?)", item);
+    await run(
+      insert + " INTO products (id,name,price,capacity,detail) VALUES (?,?,?,?,?)",
+      item,
+    );
   for (const home of [
     [
       "mision",
