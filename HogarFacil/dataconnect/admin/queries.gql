@@ -1,0 +1,19 @@
+query ListProducts($limit: Int = 1000, $offset: Int = 0) @auth(level: NO_ACCESS) {
+  products(limit: $limit, offset: $offset) { id name price capacity detail }
+}
+
+query ListHomes($limit: Int = 1000, $offset: Int = 0) @auth(level: NO_ACCESS) {
+  homes(limit: $limit, offset: $offset) { id title zone operation price rooms available owner kind photo visits }
+}
+
+query ListUsers($limit: Int = 1000, $offset: Int = 0) @auth(level: NO_ACCESS) {
+  users(limit: $limit, offset: $offset) { id name email role plan expires }
+}
+
+query ListLeads($limit: Int = 1000, $offset: Int = 0) @auth(level: NO_ACCESS) {
+  leads(limit: $limit, offset: $offset) { id message state home citizen }
+}
+
+query ListOrders($limit: Int = 1000, $offset: Int = 0) @auth(level: NO_ACCESS) {
+  orders(limit: $limit, offset: $offset) { id agency product price state expires }
+}

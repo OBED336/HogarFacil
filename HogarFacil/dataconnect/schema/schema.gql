@@ -1,0 +1,48 @@
+type User @table(name: "users", key: "id") {
+  id: String!
+  email: String! @unique
+  name: String!
+  hash: String!
+  role: String!
+  plan: String
+  expires: Int64! @default(value: 0)
+}
+
+type Product @table(name: "products", key: "id") {
+  id: String!
+  name: String!
+  price: Int!
+  capacity: Int!
+  detail: String!
+}
+
+type Home @table(name: "homes", key: "id") {
+  id: String!
+  owner: String!
+  title: String!
+  zone: String!
+  kind: String!
+  operation: String!
+  price: Int64!
+  rooms: Int!
+  photo: String!
+  available: Int! @default(value: 1)
+  visits: Int! @default(value: 0)
+}
+
+type Lead @table(name: "leads", key: "id") {
+  id: String!
+  home: String!
+  citizen: String!
+  message: String!
+  state: String!
+}
+
+type Order @table(name: "orders", key: "id") {
+  id: String!
+  agency: String!
+  product: String!
+  price: Int!
+  state: String!
+  expires: Int64!
+}
