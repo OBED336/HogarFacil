@@ -1,30 +1,30 @@
-const $ = (s) => document.querySelector(s),
-  esc = (s) =>
-    String(s ?? "").replace(
-      /[&<>"']/g,
-      (c) =>
-        ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        })[c],
-    );
-let me = null,
-  homes = [],
-  plans = [],
-  inventory = [],
-  installPrompt,
-  csrfToken = "";
-const money = (n) =>
+const $ = (selector) => document.querySelector(selector);
+const esc = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (character) =>
+    ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    })[character],
+  );
+
+let me = null;
+let homes = [];
+let inventory = [];
+let csrfToken = "";
+let profilePhotoUrl = "";
+
+const money = (amount) =>
   new Intl.NumberFormat("es-MX", {
     style: "currency",
     currency: "MXN",
     maximumFractionDigits: 0,
-  }).format(n);
+  }).format(amount);
+
 async function api(path, data) {
-  const r = await fetch(
+  const response = await fetch(
     "/api/" + path,
     data
       ? {
@@ -37,32 +37,37 @@ async function api(path, data) {
         }
       : {},
   );
-  const v = await r.json();
-  if (!r.ok) throw Error(v.error || "No se completó la operación");
-  return v;
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || "No se completó la operación");
+  return result;
 }
-function note(m) {
-  const e = $("#notice");
-  e.hidden = false;
-  e.textContent = m;
+
+function note(message) {
+  const notice = $("#notice");
+  notice.hidden = false;
+  notice.textContent = message;
 }
+
 function modal(html) {
   $("#content").innerHTML = html;
   $("#feedback").textContent = "";
   if (!$("#modal").open) $("#modal").showModal();
 }
-$("#close").onclick = () => $("#modal").close();
-function report(e) {
-  if ($("#modal").open) $("#feedback").textContent = e.message;
-  else note(e.message);
+
+function report(error) {
+  if ($("#modal").open) $("#feedback").textContent = error.message;
+  else note(error.message);
 }
+
+$("#close").onclick = () => $("#modal").close();
+
 function auth(register = false) {
   modal(
     "<h2>" +
       (register ? "Crea tu cuenta" : "Inicia sesión") +
       '</h2><form id="auth">' +
       (register
-        ? '<label>Nombre o agencia<input name="name" required></label><label>Perfil<select name="role"><option>Ciudadano</option><option>Inmobiliaria</option></select></label>'
+        ? '<label>Nombre o agencia<input name="name" required maxlength="100"></label><label>Perfil<select name="role"><option>Ciudadano</option><option>Inmobiliaria</option></select></label>'
         : "") +
       '<label>Correo<input type="email" name="email" required></label><label>Contraseña<input type="password" minlength="8" name="password" required></label><button>' +
       (register ? "Registrarme" : "Ingresar") +
@@ -71,35 +76,48 @@ function auth(register = false) {
       "</button></p>",
   );
   $("#switch").onclick = () => auth(!register);
-  $("#auth").onsubmit = async (e) => {
-    e.preventDefault();
+  $("#auth").onsubmit = async (event) => {
+    event.preventDefault();
     try {
-      const d = Object.fromEntries(new FormData(e.target));
-      const result = await api(register ? "register" : "login", d);
+      const values = Object.fromEntries(new FormData(event.currentTarget));
+      const result = await api(register ? "register" : "login", values);
       if (register) {
         auth();
-        $("#feedback").textContent =
-          "Cuenta creada. Ingresa con tus credenciales.";
+        $("#feedback").textContent = "Cuenta creada. Ingresa con tus credenciales.";
         return;
       }
       csrfToken = result.csrf;
       $("#modal").close();
       await sessionState();
-      weather();
-    } catch (err) {
-      report(err);
+    } catch (error) {
+      report(error);
     }
   };
 }
+
 $("#account").onclick = async () => {
   if (!me) return auth();
   try {
     await api("logout", {});
     location.replace("/");
-  } catch (e) {
-    report(e);
+  } catch (error) {
+    report(error);
   }
 };
+
+$("#publishLink").onclick = (event) => {
+  event.preventDefault();
+  if (me?.role === "Inmobiliaria") {
+    location.hash = "#panel";
+    return;
+  }
+  if (me) {
+    note("Inicia sesión con un perfil de Inmobiliaria para publicar anuncios.");
+    return;
+  }
+  auth(true);
+};
+
 async function sessionState() {
   try {
     me = await api("me");
@@ -107,485 +125,377 @@ async function sessionState() {
     me = null;
   }
   $("#account").textContent = me ? "Salir · " + me.name : "Ingresar";
+  $("#perfil").hidden = $("#profileLink").hidden = !me;
   const agency = me?.role === "Inmobiliaria";
   $("#panel").hidden = $("#panelLink").hidden = !agency;
+  if (me) await loadProfile();
   if (agency) await panel();
-  $("#retry").hidden = !me;
 }
-const img = (h) =>
+
+function profileMessage(message, isError = false) {
+  const notice = $("#profileNotice");
+  notice.hidden = !message;
+  notice.textContent = message;
+  notice.classList.toggle("error", isError);
+}
+
+function updateProfileProgress(profile) {
+  const complete = [
+    profile.hasPhoto,
+    Boolean(profile.name),
+    Boolean(profile.phone),
+    Boolean(profile.zone),
+    Boolean(profile.preference),
+    Boolean(profile.bio),
+  ].filter(Boolean).length;
+  const percent = Math.round((complete / 6) * 100);
+  $("#profilePercent").textContent = percent + "%";
+  $("#profileProgress").style.width = percent + "%";
+  $(".profile-progress-track").setAttribute("aria-valuenow", String(percent));
+  $("#profileProgressText").textContent =
+    percent === 100
+      ? "¡Listo! Tu perfil ya tiene toda la información."
+      : "Completa " +
+        (6 - complete) +
+        (6 - complete === 1 ? " detalle más" : " detalles más") +
+        " para personalizar tu cuenta.";
+}
+
+function displayProfilePhoto(hasPhoto) {
+  const avatar = $("#profileAvatar");
+  avatar.replaceChildren();
+  if (hasPhoto) {
+    const image = document.createElement("img");
+    image.alt = "Foto de perfil";
+    image.src = "/api/profile/photo?v=" + Date.now();
+    image.onerror = () => displayProfilePhoto(false);
+    avatar.append(image);
+    return;
+  }
+  const initials = (me?.name || "Hogar Fácil")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toLocaleUpperCase("es-MX"))
+    .join("");
+  const fallback = document.createElement("span");
+  fallback.textContent = initials || "HF";
+  avatar.append(fallback);
+}
+
+function renderProfile(profile) {
+  me = { ...me, name: profile.name };
+  $("#account").textContent = "Salir · " + profile.name;
+  $("#profileName").value = profile.name || "";
+  $("#profileEmail").value = profile.email || "";
+  $("#profilePhone").value = profile.phone || "";
+  $("#profileZone").value = profile.zone || "";
+  $("#profilePreference").value = profile.preference || "";
+  $("#profileBio").value = profile.bio || "";
+  $("#profileDisplayName").textContent = profile.name || "Mi perfil";
+  $("#profileRole").textContent =
+    profile.role === "Inmobiliaria" ? "PERFIL INMOBILIARIO" : "PERFIL CIUDADANO";
+  const createdAt = Number(profile.createdAt);
+  $("#profileMemberSince").textContent =
+    Number.isFinite(createdAt) && createdAt > 0
+      ? "Miembro desde " +
+        new Date(createdAt).toLocaleDateString("es-MX", {
+          month: "long",
+          year: "numeric",
+        })
+      : "Tu espacio personal en HogarFácil";
+  displayProfilePhoto(profile.hasPhoto);
+  updateProfileProgress(profile);
+}
+
+async function loadProfile() {
+  const result = await api("profile");
+  renderProfile(result.profile);
+  if (!result.photoStorageConfigured) {
+    profileMessage(
+      "Tu perfil está listo. Para guardar una foto de forma permanente, configura Firebase Storage.",
+    );
+  } else {
+    profileMessage("");
+  }
+}
+
+$("#profileForm").onsubmit = async (event) => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  profileMessage("Guardando tu perfil…");
+  try {
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    const result = await api("profile", values);
+    renderProfile(result.profile);
+    profileMessage("Tu perfil se guardó correctamente.");
+  } catch (error) {
+    profileMessage(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+};
+
+$("#profilePhotoInput").onchange = async (event) => {
+  const input = event.currentTarget;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    profileMessage("Elige una imagen JPG, PNG o WebP.", true);
+    input.value = "";
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    profileMessage("La foto debe pesar como máximo 2 MB.", true);
+    input.value = "";
+    return;
+  }
+  const localUrl = URL.createObjectURL(file);
+  const previousUrl = profilePhotoUrl;
+  profilePhotoUrl = localUrl;
+  const avatar = $("#profileAvatar");
+  avatar.replaceChildren();
+  const preview = document.createElement("img");
+  preview.alt = "Vista previa de la foto seleccionada";
+  preview.src = localUrl;
+  avatar.append(preview);
+  if (previousUrl) URL.revokeObjectURL(previousUrl);
+  profileMessage("Subiendo tu foto…");
+  input.disabled = true;
+  try {
+    const response = await fetch("/api/profile/photo", {
+      method: "POST",
+      headers: {
+        "Content-Type": file.type,
+        "X-CSRF-Token": csrfToken,
+      },
+      body: file,
+    });
+    const result = await response.json();
+    if (!response.ok)
+      throw Error(result.error || "No se pudo guardar la foto.");
+    renderProfile(result.profile);
+    profileMessage("Tu foto de perfil se guardó correctamente.");
+  } catch (error) {
+    displayProfilePhoto(false);
+    profileMessage(error.message, true);
+  } finally {
+    input.disabled = false;
+    input.value = "";
+    if (profilePhotoUrl) URL.revokeObjectURL(profilePhotoUrl);
+    profilePhotoUrl = "";
+  }
+};
+
+const imageFor = (home) =>
   "/img/" +
-  (["casa1", "casa2", "portada"].includes(h.photo) ? h.photo : "casa1") +
+  (["casa1", "casa2", "portada"].includes(home.photo) ? home.photo : "casa1") +
   ".jpg";
+
 function renderHomes() {
-  const f = Object.fromEntries(new FormData($("#filters")));
+  const filters = Object.fromEntries(new FormData($("#filters")));
   const items = homes.filter(
-    (h) =>
-      (!f.op || h.operation === f.op) &&
-      (!f.kind || h.kind === f.kind) &&
-      (!f.max || h.price <= Number(f.max)) &&
-      (!f.rooms || h.rooms >= Number(f.rooms)) &&
-      h.zone.toLowerCase().includes(f.zone.toLowerCase()),
+    (home) =>
+      (!filters.op || home.operation === filters.op) &&
+      (!filters.kind || home.kind === filters.kind) &&
+      (!filters.max || home.price <= Number(filters.max)) &&
+      (!filters.rooms || home.rooms >= Number(filters.rooms)) &&
+      home.zone.toLowerCase().includes(filters.zone.toLowerCase()),
   );
   $("#homes").innerHTML =
     items
       .map(
-        (h) =>
+        (home) =>
           '<article class="card"><img src="' +
-          img(h) +
+          imageFor(home) +
           '" alt="Imagen ilustrativa de vivienda"><div class="pad"><span class="meta">' +
-          esc(h.operation) +
+          esc(home.operation) +
           " · " +
-          esc(h.zone) +
+          esc(home.zone) +
           "</span><h3>" +
-          esc(h.title) +
+          esc(home.title) +
           '</h3><span class="price">' +
-          money(h.price) +
-          "</span>" +
-          (h.operation === "Renta" ? " / mes" : "") +
+          money(home.price) +
+          (home.operation === "Renta" ? " / mes" : "") +
           "<p>" +
-          esc(h.kind) +
+          esc(home.kind) +
           " · " +
-          h.rooms +
+          home.rooms +
           ' hab.</p><button data-home="' +
-          esc(h.id) +
+          esc(home.id) +
           '">Ver ficha</button></div></article>',
       )
-      .join("") || "Sin viviendas que coincidan.";
+      .join("") || "<p>Sin viviendas que coincidan.</p>";
 }
-function renderHouseCarousel() {
+
+function renderFeaturedHomes() {
   $("#houseCarousel").innerHTML = homes
     .slice(0, 6)
     .map(
-      (h) =>
+      (home) =>
         '<article class="house-slide"><img src="' +
-        img(h) +
+        imageFor(home) +
         '" alt="Imagen ilustrativa de ' +
-        esc(h.title) +
+        esc(home.title) +
         '"><div><span class="meta">' +
-        esc(h.operation) +
+        esc(home.operation) +
         " · " +
-        esc(h.zone) +
-        '</span><h3>' +
-        esc(h.title) +
-        '</h3><strong>' +
-        money(h.price) +
-        (h.operation === "Renta" ? " / mes" : "") +
+        esc(home.zone) +
+        "</span><h3>" +
+        esc(home.title) +
+        "</h3><strong>" +
+        money(home.price) +
+        (home.operation === "Renta" ? " / mes" : "") +
         '</strong><button data-featured="' +
-        esc(h.id) +
+        esc(home.id) +
         '">Ver propiedad</button></div></article>',
     )
     .join("");
 }
-function renderHomeReels() {
-  const featured = homes.slice(0, 4);
-  const container = $("#homeReels");
-  container.innerHTML =
-    featured
-      .map(
-        (h) =>
-          '<article class="home-reel"><span class="reel-kicker">RECORRIDO DE VIVIENDA</span><span class="meta">' +
-          esc(h.operation) +
-          " · " +
-          esc(h.zone) +
-          "</span><h3>" +
-          esc(h.title) +
-          "</h3><p>" +
-          esc(h.kind) +
-          " · " +
-          h.rooms +
-          " habitaciones</p><strong>" +
-          money(h.price) +
-          (h.operation === "Renta" ? " / mes" : "") +
-          '</strong><button type="button" data-reel="' +
-          esc(h.id) +
-          '">Ver vivienda</button></article>',
-      )
-      .join("") || '<p class="empty-reels">Pronto habrá viviendas destacadas.</p>';
-  container.querySelectorAll(".home-reel").forEach((reel, index) => {
-    reel.style.setProperty("--reel-image", 'url("' + img(featured[index]) + '")');
-  });
+
+async function catalog() {
+  homes = await api("homes");
+  renderHomes();
+  renderFeaturedHomes();
 }
-$("#homeReels").onclick = (e) => {
-  const h = homes.find((x) => x.id === e.target.dataset.reel);
-  openHome(h);
+
+function openHome(home) {
+  if (!home) return;
+  api("homes/" + encodeURIComponent(home.id) + "/view", {}).catch(() => {});
+  modal(
+    "<small>" +
+      esc(home.zone) +
+      "</small><h2>" +
+      esc(home.title) +
+      "</h2><p>" +
+      esc(home.operation) +
+      " · " +
+      money(home.price) +
+      (home.operation === "Renta" ? " MXN al mes" : " MXN") +
+      " · " +
+      home.rooms +
+      ' habitaciones</p><p>Fotografía ilustrativa. Consulta la disponibilidad con la inmobiliaria.</p><form id="contact"><label>Consulta a la inmobiliaria<textarea name="message" required maxlength="500" placeholder="¿Podemos agendar una visita?"></textarea></label><button>Enviar consulta</button></form>',
+  );
+  $("#contact").onsubmit = async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!me) return auth();
+    if (me.role !== "Ciudadano") {
+      $("#feedback").textContent =
+        "Inicia sesión con un perfil de Ciudadano para enviar una consulta.";
+      return;
+    }
+    try {
+      const result = await api(
+        "homes/" + encodeURIComponent(home.id) + "/contact",
+        Object.fromEntries(new FormData(form)),
+      );
+      $("#feedback").textContent = result.message;
+      form.reset();
+    } catch (error) {
+      report(error);
+    }
+  };
+}
+
+$("#homes").onclick = (event) => {
+  const button = event.target.closest("[data-home]");
+  if (button) openHome(homes.find((home) => home.id === button.dataset.home));
 };
-$("#houseCarousel").onclick = (e) => {
-  const h = homes.find((x) => x.id === e.target.dataset.featured);
-  openHome(h);
+$("#houseCarousel").onclick = (event) => {
+  const button = event.target.closest("[data-featured]");
+  if (button)
+    openHome(homes.find((home) => home.id === button.dataset.featured));
 };
 $("#housePrev").onclick = () =>
   $("#houseCarousel").scrollBy({ left: -340, behavior: "smooth" });
 $("#houseNext").onclick = () =>
   $("#houseCarousel").scrollBy({ left: 340, behavior: "smooth" });
 $("#filters").oninput = renderHomes;
-$("#filters").onsubmit = (e) => e.preventDefault();
-async function catalog() {
-  homes = await api("homes");
-  renderHomes();
-  renderHouseCarousel();
-  renderHomeReels();
-  plans = await api("products");
-  $("#plans").innerHTML = plans
-    .map(
-      (p) =>
-        '<article class="card pad plan"><h3>' +
-        esc(p.name) +
-        '</h3><span class="price">' +
-        money(p.price) +
-        "</span> MXN<p>" +
-        esc(p.detail) +
-        '</p><button data-plan="' +
-        esc(p.id) +
-        '">Seleccionar plan</button></article>',
-    )
-    .join("");
-}
-function openHome(h) {
-  if (!h) return;
-  api("homes/" + h.id + "/view", {}).catch(() => {});
-  modal(
-    "<small>" +
-      esc(h.zone) +
-      "</small><h2>" +
-      esc(h.title) +
-      "</h2><p>" +
-      esc(h.operation) +
-      " · " +
-      money(h.price) +
-      " MXN · " +
-      h.rooms +
-      ' habitaciones</p><p>Disponible para consulta. Fotografía ilustrativa.</p><form id="contact"><label>Consulta a la inmobiliaria<textarea name="message" required maxlength="500" placeholder="¿Podemos agendar una visita?"></textarea></label><button>Enviar consulta</button></form>',
-  );
-  $("#contact").onsubmit = async (ev) => {
-    ev.preventDefault();
-    if (!me) return auth();
-    try {
-      const r = await api(
-        "homes/" + h.id + "/contact",
-        Object.fromEntries(new FormData(ev.target)),
-      );
-      $("#feedback").textContent = r.message;
-      ev.target.reset();
-    } catch (err) {
-      report(err);
-    }
-  };
-}
-$("#homes").onclick = (e) => {
-  const h = homes.find((x) => x.id === e.target.dataset.home);
-  openHome(h);
-};
-$("#plans").onclick = (e) => {
-  const p = plans.find((x) => x.id === e.target.dataset.plan);
-  if (!p) return;
-  modal(
-    "<small>CONTRATACIÓN DE PRUEBA</small><h2>" +
-      esc(p.name) +
-      "</h2><p>" +
-      esc(p.detail) +
-      '</p><p class="price">' +
-      money(p.price) +
-      ' MXN</p><p>Vigencia de 30 días. Pago único con una cuenta compradora de PayPal Sandbox.</p><button id="checkout">Continuar a PayPal Sandbox</button>',
-  );
-  $("#checkout").onclick = async (ev) => {
-    if (!me) return auth();
-    const b = ev.currentTarget;
-    b.disabled = true;
-    try {
-      const r = await api("orders", { product: p.id });
-      location.assign(r.url);
-    } catch (err) {
-      report(err);
-      b.disabled = false;
-    }
-  };
-};
+$("#filters").onsubmit = (event) => event.preventDefault();
+
 async function panel() {
-  const p = await api("panel");
-  inventory = p.homes;
-  $("#promoHome").innerHTML =
+  const result = await api("panel");
+  inventory = result.homes;
+  $("#inventory").innerHTML =
     inventory
-      .filter((h) => h.available)
       .map(
-        (h) =>
-          '<option value="' +
-          esc(h.id) +
-          '">' +
-          esc(h.title) +
-          " · " +
-          esc(h.zone) +
-          "</option>",
-      )
-      .join("") || '<option value="">Primero publica una vivienda disponible</option>';
-  $("#createPromo").disabled = !inventory.some((h) => h.available);
-  $("#planStatus").textContent =
-    me.plan && Number(me.expires) > Date.now()
-      ? "Plan activo: " + me.plan
-      : "Piloto gratuito · Un anuncio por inmobiliaria.";
-  $("#inventory").innerHTML = inventory
-    .map(
-      (h) =>
-        '<div class="row">' +
-        esc(h.title) +
-        " · " +
-        (h.available ? "Disponible" : "Retirado") +
-        (me.plan && me.plan !== "basico" && me.expires > Date.now()
-          ? " · " + h.visits + " visitas"
-          : "") +
-        ' <button data-edit="' +
-        esc(h.id) +
-        '">Editar</button></div>',
-    )
-    .join("");
-  $("#leads").innerHTML =
-    p.leads
-      .map(
-        (l) =>
+        (home) =>
           '<div class="row"><b>' +
-          esc(l.title) +
+          esc(home.title) +
           "</b> · " +
-          esc(l.email) +
+          (home.available ? "Disponible" : "Retirado") +
+          ' <button data-edit="' +
+          esc(home.id) +
+          '">Editar</button></div>',
+      )
+      .join("") || "<p>Aún no publicas anuncios.</p>";
+  $("#leads").innerHTML =
+    result.leads
+      .map(
+        (lead) =>
+          '<div class="row"><b>' +
+          esc(lead.title) +
+          "</b> · " +
+          esc(lead.email) +
           "<p>" +
-          esc(l.message) +
+          esc(lead.message) +
           "</p>" +
-          esc(l.state) +
-          (l.state === "Nuevo"
-            ? ' <button data-lead="' + esc(l.id) + '">Marcar atendido</button>'
+          esc(lead.state) +
+          (lead.state === "Nuevo"
+            ? ' <button data-lead="' + esc(lead.id) + '">Marcar atendido</button>'
             : "") +
           "</div>",
       )
-      .join("") || "Las consultas de tus anuncios aparecerán aquí.";
+      .join("") || "<p>Las consultas de tus anuncios aparecerán aquí.</p>";
 }
-let promoUrl = "";
-$("#createPromo").onclick = async () => {
-  const home = inventory.find((h) => h.id === $("#promoHome").value && h.available);
-  const status = $("#promoStatus");
-  const button = $("#createPromo");
-  if (!home) {
-    status.textContent = "Selecciona un anuncio disponible.";
-    return;
-  }
-  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
-    status.textContent = "Este navegador no permite grabar el video. Prueba con Chrome o Edge actualizado.";
-    return;
-  }
-  button.disabled = true;
-  status.textContent = "Preparando el video promocional…";
-  $("#promoResult").replaceChildren();
-  if (promoUrl) URL.revokeObjectURL(promoUrl);
 
-  try {
-    const image = new Image();
-    image.src = img(home);
-    await image.decode();
-
-    const canvas = document.createElement("canvas");
-    canvas.width = 720;
-    canvas.height = 1280;
-    const context = canvas.getContext("2d");
-    if (!context) throw Error("No se pudo preparar el lienzo de video.");
-
-    const stream = canvas.captureStream(24);
-    const formats = [
-      { mimeType: "video/mp4;codecs=avc1.42E01E", extension: "mp4" },
-      { mimeType: "video/mp4", extension: "mp4" },
-      { mimeType: "video/webm;codecs=vp9", extension: "webm" },
-      { mimeType: "video/webm;codecs=vp8", extension: "webm" },
-      { mimeType: "video/webm", extension: "webm" },
-    ];
-    const format = formats.find((option) =>
-      MediaRecorder.isTypeSupported(option.mimeType),
-    );
-    const recorder = new MediaRecorder(
-      stream,
-      format ? { mimeType: format.mimeType } : {},
-    );
-    const chunks = [];
-    recorder.ondataavailable = (event) => {
-      if (event.data.size) chunks.push(event.data);
-    };
-    recorder.onstop = () => {
-      stream.getTracks().forEach((track) => track.stop());
-      button.disabled = false;
-      if (!chunks.length) {
-        status.textContent = "No se pudo crear el video. Intenta de nuevo.";
-        return;
-      }
-      const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
-      promoUrl = URL.createObjectURL(blob);
-      const video = document.createElement("video");
-      video.controls = true;
-      video.playsInline = true;
-      video.preload = "metadata";
-      video.src = promoUrl;
-      const download = document.createElement("a");
-      download.href = promoUrl;
-      download.download =
-        "hogarfacil-" +
-        home.id +
-        "." +
-        (recorder.mimeType.includes("mp4") ? "mp4" : "webm");
-      download.textContent = "Descargar video";
-      $("#promoResult").replaceChildren(video, download);
-      status.textContent = "Video listo. Se creó en tu navegador, sin enviarlo a un servicio externo.";
-      video.load();
-    };
-
-    const draw = (timestamp) => {
-      if (!draw.startedAt) draw.startedAt = timestamp;
-      const elapsed = timestamp - draw.startedAt;
-      const progress = Math.min(elapsed / 8000, 1);
-      const zoom = 1.03 + progress * 0.1;
-      const scale = Math.max(canvas.width / image.width, canvas.height / image.height) * zoom;
-      const width = image.width * scale;
-      const height = image.height * scale;
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
-      const shade = context.createLinearGradient(0, 280, 0, canvas.height);
-      shade.addColorStop(0, "rgba(3, 32, 46, 0.05)");
-      shade.addColorStop(0.42, "rgba(3, 32, 46, 0.2)");
-      shade.addColorStop(1, "rgba(3, 32, 46, 0.94)");
-      context.fillStyle = shade;
-      context.fillRect(0, 0, canvas.width, canvas.height);
-
-      context.fillStyle = "#a5eed6";
-      context.font = "700 24px Segoe UI, sans-serif";
-      context.fillText("HOGARFÁCIL  ·  CIUDAD JUÁREZ", 50, 90);
-      context.fillStyle = "white";
-      context.font = "700 28px Segoe UI, sans-serif";
-      context.fillText(home.operation.toUpperCase() + "  ·  " + home.kind.toUpperCase(), 50, 810);
-      context.font = "700 56px Segoe UI, sans-serif";
-      const titleLines = [];
-      let line = "";
-      for (const word of home.title.split(/\s+/)) {
-        const test = line ? line + " " + word : word;
-        if (context.measureText(test).width > 610 && line) {
-          titleLines.push(line);
-          line = word;
-        } else line = test;
-      }
-      if (line) titleLines.push(line);
-      titleLines.slice(0, 2).forEach((titleLine, index) =>
-        context.fillText(titleLine, 50, 900 + index * 68),
-      );
-      context.fillStyle = "#a5eed6";
-      context.font = "700 42px Segoe UI, sans-serif";
-      context.fillText(money(home.price) + (home.operation === "Renta" ? " / mes" : ""), 50, 1085);
-      context.fillStyle = "white";
-      context.font = "400 30px Segoe UI, sans-serif";
-      context.fillText(home.zone + "  ·  " + home.rooms + " habitaciones", 50, 1145);
-      context.font = "600 24px Segoe UI, sans-serif";
-      context.fillText("Consulta esta vivienda en HogarFácil", 50, 1210);
-
-      if (elapsed < 8000) requestAnimationFrame(draw);
-      else if (recorder.state === "recording") recorder.stop();
-    };
-
-    recorder.start(250);
-    status.textContent = "Creando tu video…";
-    requestAnimationFrame(draw);
-  } catch (error) {
-    button.disabled = false;
-    status.textContent = error.message || "No se pudo crear el video promocional.";
-  }
+$("#inventory").onclick = (event) => {
+  const button = event.target.closest("[data-edit]");
+  const home = inventory.find((item) => item.id === button?.dataset.edit);
+  if (!home) return;
+  for (const field of [
+    "id",
+    "title",
+    "zone",
+    "kind",
+    "operation",
+    "price",
+    "rooms",
+    "available",
+  ])
+    $("#listing").elements[field].value =
+      field === "available" ? (home.available ? "1" : "0") : home[field];
 };
-$("#inventory").onclick = (e) => {
-  const h = inventory.find((x) => x.id === e.target.dataset.edit);
-  if (h)
-    for (const k of [
-      "id",
-      "title",
-      "zone",
-      "kind",
-      "operation",
-      "price",
-      "rooms",
-      "available",
-    ])
-      $("#listing").elements[k].value = h[k];
-};
-$("#listing").onsubmit = async (e) => {
-  e.preventDefault();
-  const d = Object.fromEntries(new FormData(e.target));
-  d.available = d.available === "1";
+$("#listing").onsubmit = async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = Object.fromEntries(new FormData(form));
+  values.available = values.available === "1";
   try {
-    await api("panel/home", d);
-    e.target.reset();
+    await api("panel/home", values);
+    form.reset();
     await panel();
     await catalog();
     note("Anuncio guardado.");
-  } catch (err) {
-    report(err);
+  } catch (error) {
+    report(error);
   }
 };
-$("#leads").onclick = async (e) => {
-  if (e.target.dataset.lead)
-    try {
-      await api("panel/lead/" + e.target.dataset.lead, {});
-      await panel();
-    } catch (err) {
-      report(err);
-    }
-};
-function weather() {
-  const status = $("#weather");
-  $("#forecast").innerHTML = "";
-  if (!navigator.geolocation) {
-    status.textContent = "GPS no disponible en este navegador.";
-    return;
-  }
-  status.textContent = "Esperando permiso de ubicación…";
-  navigator.geolocation.getCurrentPosition(
-    async (pos) => {
-      try {
-        const d = await api(
-          "weather?lat=" + pos.coords.latitude + "&lon=" + pos.coords.longitude,
-        );
-        status.textContent =
-          "Pronóstico para " + d.city + " · hora local del dispositivo";
-        $("#forecast").innerHTML = d.forecast
-          .map(
-            (x) =>
-              '<div class="card pad"><b>' +
-              new Date(x.time * 1000).toLocaleTimeString("es-MX", {
-                hour: "2-digit",
-                minute: "2-digit",
-              }) +
-              '</b><br><img alt="' +
-              esc(x.description) +
-              '" src="/img/clima/' +
-              encodeURIComponent(x.icon) +
-              '.png">' +
-              Math.round(x.temp) +
-              " °C<br>" +
-              esc(x.description) +
-              "</div>",
-          )
-          .join("");
-      } catch (err) {
-        status.textContent = err.message;
-      }
-    },
-    () => {
-      status.textContent =
-        "Ubicación no disponible. Activa el permiso para consultar el clima.";
-    },
-    { timeout: 12000 },
-  );
-}
-$("#retry").onclick = weather;
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  installPrompt = e;
-  $("#install").hidden = false;
-});
-$("#install").onclick = async () => {
-  if (installPrompt) {
-    await installPrompt.prompt();
-    installPrompt = null;
-    $("#install").hidden = true;
+$("#listing").onreset = () => setTimeout(() => ($("#listing").elements.id.value = ""), 0);
+
+$("#leads").onclick = async (event) => {
+  const button = event.target.closest("[data-lead]");
+  if (!button) return;
+  try {
+    await api("panel/lead/" + encodeURIComponent(button.dataset.lead), {});
+    await panel();
+  } catch (error) {
+    report(error);
   }
 };
+
 const chatPanel = $("#chatPanel");
 $("#chatToggle").onclick = () => {
   chatPanel.hidden = !chatPanel.hidden;
@@ -597,13 +507,14 @@ $("#chatClose").onclick = () => {
   $("#chatToggle").setAttribute("aria-expanded", "false");
   $("#chatToggle").focus();
 };
+
 function appendChatMessage(text, role, ids = []) {
   const bubble = document.createElement("p");
   bubble.className = "chat-message " + role;
   bubble.textContent = text;
-  if (role === "assistant" && ids.length) {
+  if (role === "assistant") {
     for (const id of ids) {
-      const home = homes.find((h) => h.id === id);
+      const home = homes.find((item) => item.id === id);
       if (!home) continue;
       const button = document.createElement("button");
       button.type = "button";
@@ -619,54 +530,185 @@ function appendChatMessage(text, role, ids = []) {
   $("#chatMessages").append(bubble);
   $("#chatMessages").scrollTop = $("#chatMessages").scrollHeight;
 }
-$("#chatForm").onsubmit = async (e) => {
-  e.preventDefault();
+
+$("#chatForm").onsubmit = async (event) => {
+  event.preventDefault();
   const input = $("#chatInput");
-  const submit = e.currentTarget.querySelector("button");
+  const submit = event.currentTarget.querySelector("button");
   const message = input.value.trim();
   if (!message) return;
   appendChatMessage(message, "user");
   input.value = "";
   submit.disabled = true;
   input.disabled = true;
-  appendChatMessage("Consultando el catálogo…", "assistant");
+  appendChatMessage("Buscando en el catálogo…", "assistant");
   const loading = $("#chatMessages").lastElementChild;
   try {
-    const r = await api("chat", { message });
+    const result = await api("chat", { message });
     loading.remove();
-    appendChatMessage(r.reply, "assistant", r.ids);
-  } catch (err) {
+    appendChatMessage(result.reply, "assistant", result.ids);
+  } catch (error) {
     loading.remove();
-    appendChatMessage(err.message, "assistant");
+    appendChatMessage(error.message, "assistant");
   } finally {
     submit.disabled = false;
     input.disabled = false;
     input.focus();
   }
 };
+
+async function verifyPaypal() {
+  const banner = $("#paypalConnection");
+  const button = $("#verifyPaypal");
+  banner.className = "paypal-connection checking";
+  $("#paypalConnectionTitle").textContent = "Verificando PayPal Sandbox…";
+  $("#paypalConnectionMessage").textContent =
+    "Comprobando la conexión segura con PayPal.";
+  button.disabled = true;
+  let connected = false;
+  try {
+    const status = await api("paypal/status");
+    connected = status.connected;
+    if (status.connected) {
+      banner.className = "paypal-connection connected";
+      $("#paypalConnectionTitle").textContent = "PayPal Sandbox conectado";
+      $("#paypalConnectionMessage").textContent =
+        "PayPal aceptó las credenciales del servidor. Es una conexión de prueba; no confirma pagos reales.";
+    } else if (!status.configured) {
+      banner.className = "paypal-connection disconnected";
+      $("#paypalConnectionTitle").textContent =
+        "PayPal Sandbox no está configurado";
+      $("#paypalConnectionMessage").textContent =
+        "Agrega PAYPAL_CLIENT_ID y PAYPAL_SECRET de Sandbox al entorno del servidor para verificar la conexión.";
+    } else {
+      banner.className = "paypal-connection error";
+      $("#paypalConnectionTitle").textContent =
+        "No se pudo confirmar PayPal Sandbox";
+      $("#paypalConnectionMessage").textContent =
+        status.message ||
+        "Comprueba las credenciales de Sandbox y la conexión a internet del servidor.";
+    }
+  } catch (error) {
+    banner.className = "paypal-connection error";
+    $("#paypalConnectionTitle").textContent =
+      "No se pudo verificar PayPal";
+    $("#paypalConnectionMessage").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+  return connected;
+}
+
+$("#verifyPaypal").onclick = verifyPaypal;
+
+function paymentMessage(message, isError = false) {
+  const status = $("#paymentMessage");
+  status.textContent = message;
+  status.classList.toggle("error", isError);
+}
+
+function showPaymentResult(message, isError = false) {
+  const result = $("#paymentResult");
+  result.hidden = false;
+  result.className = "payment-result" + (isError ? " error" : "");
+  result.textContent = message;
+  result.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+async function preparePaypalCheckout(connected) {
+  const button = $("#startPaypalCheckout");
+  if (!connected) {
+    $("#paypalCheckoutLabel").textContent = "PayPal no disponible";
+    paymentMessage("Verifica la conexión de Sandbox para habilitar el pago.", true);
+    return;
+  }
+  try {
+    const config = await api("paypal/checkout/config");
+    if (!config.configured || !config.clientId)
+      throw Error("Falta configurar PayPal Sandbox en el servidor.");
+    button.disabled = false;
+    $("#paypalCheckoutLabel").textContent = "Pagar con PayPal";
+    paymentMessage(
+      "Te enviaremos a PayPal Sandbox para autorizar el pago de prueba.",
+    );
+  } catch (error) {
+    $("#paypalCheckoutLabel").textContent = "PayPal no disponible";
+    paymentMessage(error.message, true);
+  }
+}
+
+$("#startPaypalCheckout").onclick = async () => {
+  const button = $("#startPaypalCheckout");
+  button.disabled = true;
+  paymentMessage("Creando una orden segura en PayPal Sandbox…");
+  try {
+    const order = await api("paypal/order", {});
+    if (!order.approveUrl) throw Error("PayPal no devolvió el enlace de pago.");
+    const approval = new URL(order.approveUrl);
+    if (
+      approval.protocol !== "https:" ||
+      approval.hostname !== "www.sandbox.paypal.com"
+    )
+      throw Error("El enlace de aprobación de PayPal no es válido.");
+    paymentMessage("Orden lista. Redirigiendo a PayPal Sandbox…");
+    location.assign(approval.href);
+  } catch (error) {
+    paymentMessage(error.message, true);
+    button.disabled = false;
+  }
+};
+
+async function handlePaypalReturn() {
+  const params = new URLSearchParams(location.search);
+  const action = params.get("paypal");
+  if (!["return", "cancel"].includes(action)) return;
+  const orderId = params.get("token");
+  history.replaceState(null, "", location.pathname + location.hash);
+  if (!orderId) {
+    showPaymentResult("PayPal no devolvió el número de la orden.", true);
+    return;
+  }
+  if (action === "cancel") {
+    try {
+      await api("paypal/order/" + encodeURIComponent(orderId) + "/cancel", {});
+    } catch (error) {
+      paymentMessage(error.message, true);
+    }
+    showPaymentResult("Cancelaste el pago de prueba. No se realizó ningún cargo.");
+    return;
+  }
+
+  const button = $("#startPaypalCheckout");
+  button.disabled = true;
+  paymentMessage("Confirmando el resultado del pago con PayPal…");
+  try {
+    const result = await api(
+      "paypal/order/" + encodeURIComponent(orderId) + "/capture",
+      {},
+    );
+    showPaymentResult(
+      "¡Pago de prueba completado! PayPal confirmó $" +
+        result.amount +
+        " MXN. Captura: " +
+        result.captureId +
+        ".",
+    );
+    paymentMessage("Transacción confirmada en PayPal Sandbox.");
+  } catch (error) {
+    showPaymentResult(error.message, true);
+    button.disabled = false;
+  }
+}
+
 async function start() {
   if ("serviceWorker" in navigator)
     navigator.serviceWorker.register("/sw.js").catch(report);
-  try {
-    ({ token: csrfToken } = await api("csrf"));
-  } catch {
-    report(Error("No se pudo iniciar la protección de seguridad."));
-  }
+  ({ token: csrfToken } = await api("csrf"));
   await sessionState();
   await catalog();
-  if (!navigator.onLine)
-    note("Modo sin conexión · Catálogo guardado en este dispositivo.");
-  if (me && navigator.onLine) weather();
-  const q = new URLSearchParams(location.search);
-  if (q.get("pago") === "volver" && q.get("token")) {
-    const r = await api(
-      "orders/" + encodeURIComponent(q.get("token")) + "/capture",
-      {},
-    );
-    note(r.message);
-    await sessionState();
-    history.replaceState(null, "", "/#productos");
-  } else if (q.get("pago") === "cancelado")
-    note("Pago cancelado. Puedes seleccionar otro plan.");
+  const connected = await verifyPaypal();
+  await preparePaypalCheckout(connected);
+  await handlePaypalReturn();
 }
+
 start().catch(report);

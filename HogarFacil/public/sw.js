@@ -1,4 +1,4 @@
-const cacheName = "hogarfacil-v5",
+const cacheName = "hogarfacil-v14",
   shell = [
     "/",
     "/app.js",
@@ -9,30 +9,12 @@ const cacheName = "hogarfacil-v5",
     "/img/casa1.jpg",
     "/img/casa2.jpg",
     "/img/portada.jpg",
-    "/img/clima/01d.png",
-    "/img/clima/02d.png",
-    "/img/clima/03d.png",
-    "/img/clima/04d.png",
-    "/img/clima/09d.png",
-    "/img/clima/10d.png",
-    "/img/clima/11d.png",
-    "/img/clima/13d.png",
-    "/img/clima/50d.png",
-    "/img/clima/01n.png",
-    "/img/clima/02n.png",
-    "/img/clima/03n.png",
-    "/img/clima/04n.png",
-    "/img/clima/09n.png",
-    "/img/clima/10n.png",
-    "/img/clima/11n.png",
-    "/img/clima/13n.png",
-    "/img/clima/50n.png",
   ];
 self.addEventListener("install", (e) =>
   e.waitUntil(
     (async () => {
       const c = await caches.open(cacheName);
-      await c.addAll([...shell, "/api/homes", "/api/products"]);
+      await c.addAll([...shell, "/api/homes"]);
       await self.skipWaiting();
     })(),
   ),
@@ -56,7 +38,7 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
-  if (["/api/homes", "/api/products"].includes(u.pathname)) {
+  if (u.pathname === "/api/homes") {
     e.respondWith(
       (async () => {
         const c = await caches.open(cacheName);

@@ -18,7 +18,8 @@
         >
         <nav>
           <a href="#inicio">Inicio</a><a href="#viviendas">Viviendas</a
-          ><a href="#reels">Recorridos</a><a href="#productos">Productos</a><a href="#acerca">Acerca de</a
+          ><a href="#pagos">Pagos</a><a href="#acerca">Acerca de</a
+          ><a id="profileLink" hidden href="#perfil">Mi perfil</a
           ><a id="panelLink" hidden href="#panel">Mi panel</a>
         </nav>
         <button id="account">Ingresar</button>
@@ -35,11 +36,72 @@
           </p>
           <div class="hero-actions">
             <a class="cta" href="#viviendas">Explorar viviendas</a>
-            <a class="cta cta-secondary" href="#productos">Publicar anuncio</a>
+            <a id="publishLink" class="cta cta-secondary" href="#panel">Publicar anuncio</a>
           </div>
         </div>
       </section>
       <p id="notice" role="status" hidden></p>
+      <section
+        id="paypalConnection"
+        class="paypal-connection checking"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <span class="paypal-connection-dot" aria-hidden="true"></span>
+        <div class="paypal-connection-copy">
+          <strong id="paypalConnectionTitle">Verificando PayPal Sandbox…</strong>
+          <span id="paypalConnectionMessage">
+            Comprobando la conexión segura con PayPal.
+          </span>
+        </div>
+        <button id="verifyPaypal" class="light" type="button">
+          Verificar ahora
+        </button>
+      </section>
+      <section id="pagos" class="payment-section" aria-labelledby="paymentTitle">
+        <div class="payment-copy">
+          <span class="payment-eyebrow">PAGO SEGURO · PAYPAL SANDBOX</span>
+          <h2 id="paymentTitle">Prueba el checkout de PayPal</h2>
+          <p>
+            Recorre el proceso de pago de principio a fin en el entorno de
+            pruebas de PayPal. No se realizará un cargo real.
+          </p>
+          <div class="payment-assurances">
+            <span><b aria-hidden="true">✓</b> Pago procesado por PayPal</span>
+            <span><b aria-hidden="true">✓</b> Credenciales protegidas en el servidor</span>
+            <span><b aria-hidden="true">✓</b> Entorno Sandbox, sin dinero real</span>
+          </div>
+        </div>
+        <article class="payment-card" aria-label="Resumen del pago de demostración">
+          <div class="payment-card-heading">
+            <span class="payment-product-icon" aria-hidden="true">⌂</span>
+            <span>
+              <small>HOGARFÁCIL</small>
+              <strong>Pago de demostración</strong>
+            </span>
+            <span class="payment-test-badge">PRUEBA</span>
+          </div>
+          <div class="payment-line">
+            <span>Checkout de prueba</span>
+            <strong>$10.00 MXN</strong>
+          </div>
+          <div class="payment-total">
+            <span>Total · pago único</span>
+            <strong>$10 <small>MXN</small></strong>
+          </div>
+          <button id="startPaypalCheckout" class="paypal-checkout-button" type="button" disabled>
+            <span aria-hidden="true">P</span>
+            <span id="paypalCheckoutLabel">Conectando con PayPal…</span>
+          </button>
+          <p id="paymentMessage" class="payment-message" role="status" aria-live="polite">
+            Preparando el checkout seguro.
+          </p>
+          <small class="payment-footnote">
+            Compra de prueba únicamente. No activa anuncios ni servicios.
+          </small>
+        </article>
+        <div id="paymentResult" class="payment-result" role="status" aria-live="polite" hidden></div>
+      </section>
       <section id="viviendas">
         <h2>Encuentra una vivienda</h2>
         <p>
@@ -84,37 +146,8 @@
         </form>
         <div class="grid" id="homes"></div>
       </section>
-      <section id="reels">
-        <div class="section-heading">
-          <div>
-            <small>RECORRE HOGARFÁCIL</small>
-            <h2>Un vistazo a tu próximo hogar</h2>
-          </div>
-          <span class="ad-label">RECORRIDO ANIMADO</span>
-        </div>
-        <p>Explora las viviendas destacadas en formato vertical y abre su ficha para consultar detalles.</p>
-        <div id="homeReels" class="home-reels" aria-label="Recorridos animados de viviendas"></div>
-      </section>
-      <section id="clima">
-        <h2>Clima para tu próxima visita</h2>
-        <p id="weather">
-          Inicia sesión para ver el pronóstico local de OpenWeather.
-        </p>
-        <div class="weather" id="forecast"></div>
-        <button id="retry" hidden>Consultar con mi ubicación</button>
-      </section>
-      <section id="productos">
-        <small>PARA INMOBILIARIAS</small>
-        <h2>Planes de publicación</h2>
-        <p>
-          Acceso por 30 días mediante pago único en PayPal Sandbox. Tarifas
-          académicas de prueba. La búsqueda de vivienda es gratuita.
-        </p>
-        <div id="plans" class="grid"></div>
-      </section>
       <section id="panel" hidden>
         <h2>Panel inmobiliario</h2>
-        <p id="planStatus"></p>
         <form id="listing" class="filters">
           <input name="id" type="hidden" /><label
             >Título<input name="title" required maxlength="120" /></label
@@ -150,21 +183,147 @@
           ><button>Guardar anuncio</button
           ><button type="reset" class="light">Nuevo</button>
         </form>
-        <div class="promo-maker">
-          <div>
-            <small>CREADOR DE CONTENIDO</small>
-            <h3>Crea un reel para tu anuncio</h3>
-            <p>Genera en tu navegador un video vertical animado con la foto, precio y datos de tu vivienda. Sin enviar tus imágenes a otro servicio.</p>
-          </div>
-          <label for="promoHome">Vivienda</label>
-          <select id="promoHome"></select>
-          <button id="createPromo" type="button">Crear video promocional</button>
-          <p id="promoStatus" class="promo-status" role="status"></p>
-          <div id="promoResult" class="promo-result"></div>
-        </div>
         <div id="inventory"></div>
         <h3>Consultas recibidas</h3>
         <div id="leads"></div>
+      </section>
+      <section id="perfil" class="profile-page" hidden>
+        <div class="profile-banner">
+          <div>
+            <small>UN ESPACIO HECHO PARA TI</small>
+            <h2>Tu perfil HogarFácil</h2>
+            <p>
+              Completa tus datos para que tu experiencia de vivienda se sienta
+              más personal y confiable.
+            </p>
+          </div>
+          <span aria-hidden="true">⌂</span>
+        </div>
+        <div class="profile-card">
+          <div class="profile-heading">
+            <div id="profileAvatar" class="profile-avatar" aria-label="Foto de perfil">
+              <span>HF</span>
+            </div>
+            <div class="profile-identity">
+              <span id="profileRole" class="profile-role">CUENTA HOGARFÁCIL</span>
+              <h2 id="profileDisplayName">Mi perfil</h2>
+              <p id="profileMemberSince">Tu espacio personal</p>
+            </div>
+            <label class="profile-photo-button" for="profilePhotoInput">
+              Subir foto
+              <input
+                id="profilePhotoInput"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+              />
+            </label>
+          </div>
+          <div id="profileNotice" class="profile-notice" role="status" hidden></div>
+          <div class="profile-layout">
+            <form id="profileForm" class="profile-form">
+              <div class="profile-section-title">
+                <div>
+                  <small>TUS DATOS</small>
+                  <h3>Información personal</h3>
+                </div>
+                <span>Solo tú puedes editar tu perfil</span>
+              </div>
+              <div class="profile-fields">
+                <label
+                  >Nombre para mostrar<input
+                    id="profileName"
+                    name="name"
+                    maxlength="100"
+                    required
+                /></label>
+                <label
+                  >Correo de la cuenta<input
+                    id="profileEmail"
+                    type="email"
+                    disabled
+                /></label>
+                <label
+                  >Teléfono de contacto<input
+                    id="profilePhone"
+                    name="phone"
+                    type="tel"
+                    maxlength="24"
+                    placeholder="+52 656 123 4567"
+                /></label>
+                <label
+                  >Zona de interés<input
+                    id="profileZone"
+                    name="zone"
+                    maxlength="80"
+                    placeholder="Ej. Las Misiones, Centro"
+                /></label>
+                <label
+                  >¿Qué estás buscando?<select
+                    id="profilePreference"
+                    name="preference"
+                  >
+                    <option value="">Aún no lo decido</option>
+                    <option value="Compra">Comprar vivienda</option>
+                    <option value="Renta">Rentar vivienda</option>
+                    <option value="Ambas">Explorar ambas opciones</option>
+                  </select></label
+                >
+                <label class="profile-bio"
+                  >Un poco sobre ti<textarea
+                    id="profileBio"
+                    name="bio"
+                    maxlength="400"
+                    rows="4"
+                    placeholder="Cuéntanos qué hace especial tu próximo hogar ideal."
+                  ></textarea></label
+                >
+              </div>
+              <div class="profile-form-footer">
+                <small>Tu correo y tipo de cuenta no se muestran como editables.</small>
+                <button type="submit">Guardar perfil</button>
+              </div>
+            </form>
+            <aside class="profile-aside">
+              <div class="profile-progress-card">
+                <div class="profile-progress-heading">
+                  <div>
+                    <small>PERFIL</small>
+                    <h3>Tu perfil, a tu ritmo</h3>
+                  </div>
+                  <strong id="profilePercent">0%</strong>
+                </div>
+                <div
+                  class="profile-progress-track"
+                  role="progressbar"
+                  aria-label="Completitud del perfil"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow="0"
+                >
+                  <span id="profileProgress"></span>
+                </div>
+                <p id="profileProgressText">
+                  Completa algunos datos para personalizar tu cuenta.
+                </p>
+              </div>
+              <div class="profile-tip-card">
+                <span aria-hidden="true">✦</span>
+                <h3>Un perfil más cercano</h3>
+                <p>
+                  Una foto y una breve descripción ayudan a que tus consultas
+                  se sientan más personales.
+                </p>
+              </div>
+              <div class="profile-privacy-note">
+                <strong>Tu privacidad importa</strong>
+                <p>
+                  Tu foto se guarda de forma privada y solo se entrega dentro
+                  de tu sesión.
+                </p>
+              </div>
+            </aside>
+          </div>
+        </div>
       </section>
       <section id="acerca">
         <small>ACERCA DE</small>
@@ -186,13 +345,7 @@
               contacto@hogarfacil.example<br />+52 656 000 0000 · Datos
               ilustrativos.
             </p>
-            <p>El mapa muestra la zona de servicio en Ciudad Juárez.</p>
           </div>
-          <iframe
-            title="Mapa de la zona de servicio de HogarFácil"
-            loading="lazy"
-            src="https://www.openstreetmap.org/export/embed.html?bbox=-106.52%2C31.65%2C-106.37%2C31.78&amp;layer=mapnik"
-          ></iframe>
         </div>
       </section>
     </main>
@@ -202,7 +355,7 @@
     </footer>
     <aside class="chatbot" aria-label="Agente inmobiliario">
       <button id="chatToggle" class="chat-toggle" aria-expanded="false" aria-controls="chatPanel">
-        Agente IA
+        Asistente
       </button>
       <section id="chatPanel" class="chat-panel" hidden>
         <header class="chat-header">
