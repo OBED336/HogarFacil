@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#053449" />
+    <title>HogarFácil · Vivienda en Ciudad Juárez</title>
+    <link rel="icon" href="/img/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a class="brand" href="#inicio"
+          ><img src="/img/icon-192.png" alt="" />HogarFácil</a
+        >
+        <nav>
+          <a href="#inicio">Inicio</a><a href="#viviendas">Viviendas</a
+          ><a href="#reels">Recorridos</a><a href="#productos">Productos</a><a href="#acerca">Acerca de</a
+          ><a id="panelLink" hidden href="#panel">Mi panel</a>
+        </nav>
+        <button id="account">Ingresar</button>
+      </div>
+    </header>
+    <main>
+      <section id="inicio">
+        <div class="hero">
+          <small>VIVIENDA LOCAL · CIUDAD JUÁREZ</small>
+          <h1>Tu próximo hogar,<br />más cerca.</h1>
+          <p>
+            Explora viviendas en venta o renta según tu presupuesto.
+            Consulta la disponibilidad con la inmobiliaria.
+          </p>
+          <div class="hero-actions">
+            <a class="cta" href="#viviendas">Explorar viviendas</a>
+            <a class="cta cta-secondary" href="#productos">Publicar anuncio</a>
+          </div>
+        </div>
+      </section>
+      <p id="notice" role="status" hidden></p>
+      <section id="viviendas">
+        <h2>Encuentra una vivienda</h2>
+        <p>
+          Catálogo piloto con propiedades ilustrativas. Precios en pesos
+          mexicanos.
+        </p>
+        <div class="featured-heading">
+          <h3>Viviendas destacadas</h3>
+          <div class="house-carousel-controls">
+            <button id="housePrev" type="button" aria-label="Vivienda anterior">‹</button>
+            <button id="houseNext" type="button" aria-label="Siguiente vivienda">›</button>
+          </div>
+        </div>
+        <div id="houseCarousel" class="house-carousel" aria-label="Carrusel de viviendas"></div>
+        <form id="filters" class="filters">
+          <label
+            >Operación<select name="op">
+              <option value="">Todas</option>
+              <option>Renta</option>
+              <option>Venta</option>
+            </select></label
+          ><label>Zona<input name="zone" placeholder="Ej. Centro" /></label
+          ><label
+            >Presupuesto máximo<input
+              name="max"
+              type="number"
+              min="1"
+              placeholder="MXN" /></label
+          ><label
+            >Tipo<select name="kind">
+              <option value="">Todos</option>
+              <option>Casa</option>
+              <option>Departamento</option>
+            </select></label
+          ><label
+            >Habitaciones mín.<input
+              name="rooms"
+              type="number"
+              min="1"
+              placeholder="1"
+          /></label>
+        </form>
+        <div class="grid" id="homes"></div>
+      </section>
+      <section id="reels">
+        <div class="section-heading">
+          <div>
+            <small>RECORRE HOGARFÁCIL</small>
+            <h2>Un vistazo a tu próximo hogar</h2>
+          </div>
+          <span class="ad-label">RECORRIDO ANIMADO</span>
+        </div>
+        <p>Explora las viviendas destacadas en formato vertical y abre su ficha para consultar detalles.</p>
+        <div id="homeReels" class="home-reels" aria-label="Recorridos animados de viviendas"></div>
+      </section>
+      <section id="clima">
+        <h2>Clima para tu próxima visita</h2>
+        <p id="weather">
+          Inicia sesión para ver el pronóstico local de OpenWeather.
+        </p>
+        <div class="weather" id="forecast"></div>
+        <button id="retry" hidden>Consultar con mi ubicación</button>
+      </section>
+      <section id="productos">
+        <small>PARA INMOBILIARIAS</small>
+        <h2>Planes de publicación</h2>
+        <p>
+          Acceso por 30 días mediante pago único en PayPal Sandbox. Tarifas
+          académicas de prueba. La búsqueda de vivienda es gratuita.
+        </p>
+        <div id="plans" class="grid"></div>
+      </section>
+      <section id="panel" hidden>
+        <h2>Panel inmobiliario</h2>
+        <p id="planStatus"></p>
+        <form id="listing" class="filters">
+          <input name="id" type="hidden" /><label
+            >Título<input name="title" required maxlength="120" /></label
+          ><label>Zona<input name="zone" required /></label
+          ><label
+            >Operación<select name="operation">
+              <option>Venta</option>
+              <option>Renta</option>
+            </select></label
+          ><label
+            >Tipo<select name="kind">
+              <option>Casa</option>
+              <option>Departamento</option>
+            </select></label
+          ><label
+            >Precio MXN<input
+              type="number"
+              min="1"
+              name="price"
+              required /></label
+          ><label
+            >Habitaciones<input
+              type="number"
+              min="1"
+              max="30"
+              name="rooms"
+              required /></label
+          ><label
+            >Disponibilidad<select name="available">
+              <option value="1">Disponible</option>
+              <option value="0">Retirado</option>
+            </select></label
+          ><button>Guardar anuncio</button
+          ><button type="reset" class="light">Nuevo</button>
+        </form>
+        <div class="promo-maker">
+          <div>
+            <small>CREADOR DE CONTENIDO</small>
+            <h3>Crea un reel para tu anuncio</h3>
+            <p>Genera en tu navegador un video vertical animado con la foto, precio y datos de tu vivienda. Sin enviar tus imágenes a otro servicio.</p>
+          </div>
+          <label for="promoHome">Vivienda</label>
+          <select id="promoHome"></select>
+          <button id="createPromo" type="button">Crear video promocional</button>
+          <p id="promoStatus" class="promo-status" role="status"></p>
+          <div id="promoResult" class="promo-result"></div>
+        </div>
+        <div id="inventory"></div>
+        <h3>Consultas recibidas</h3>
+        <div id="leads"></div>
+      </section>
+      <section id="acerca">
+        <small>ACERCA DE</small>
+        <h2>HogarFácil en Ciudad Juárez</h2>
+        <div class="about">
+          <div>
+            <h3>Misión</h3>
+            <p>
+              Reunir la oferta local de vivienda para que cada persona encuentre
+              opciones acordes a su presupuesto y contacte al anunciante.
+            </p>
+            <h3>Visión</h3>
+            <p>
+              Ser una referencia local para buscar vivienda y mantener un
+              catálogo inmobiliario confiable.
+            </p>
+            <h3>Contacto del prototipo</h3>
+            <p>
+              contacto@hogarfacil.example<br />+52 656 000 0000 · Datos
+              ilustrativos.
+            </p>
+            <p>El mapa muestra la zona de servicio en Ciudad Juárez.</p>
+          </div>
+          <iframe
+            title="Mapa de la zona de servicio de HogarFácil"
+            loading="lazy"
+            src="https://www.openstreetmap.org/export/embed.html?bbox=-106.52%2C31.65%2C-106.37%2C31.78&amp;layer=mapnik"
+          ></iframe>
+        </div>
+      </section>
+    </main>
+    <footer>
+      HogarFácil · Proyecto académico UTCJ · IDSM41
+      <button hidden id="install">Instalar aplicación</button>
+    </footer>
+    <aside class="chatbot" aria-label="Agente inmobiliario">
+      <button id="chatToggle" class="chat-toggle" aria-expanded="false" aria-controls="chatPanel">
+        Agente IA
+      </button>
+      <section id="chatPanel" class="chat-panel" hidden>
+        <header class="chat-header">
+          <div>
+            <small>ASISTENTE HOGARFÁCIL</small>
+            <strong>¿Qué vivienda buscas?</strong>
+          </div>
+          <button id="chatClose" class="chat-close light" aria-label="Cerrar agente">×</button>
+        </header>
+        <div id="chatMessages" class="chat-messages" role="log" aria-live="polite">
+          <p class="chat-message assistant">Hola. Puedo ayudarte a encontrar una casa o departamento según zona, presupuesto, tipo y habitaciones.</p>
+        </div>
+        <form id="chatForm" class="chat-form">
+          <label for="chatInput" hidden>Mensaje al agente</label>
+          <input id="chatInput" name="message" maxlength="500" required placeholder="Ej. Busco renta de 2 habitaciones" autocomplete="off" />
+          <button type="submit">Enviar</button>
+        </form>
+      </section>
+    </aside>
+    <dialog id="modal">
+      <button class="close light" id="close" aria-label="Cerrar">×</button>
+      <div id="content"></div>
+      <p id="feedback" role="status"></p>
+    </dialog>
+  </body>
+</html>
