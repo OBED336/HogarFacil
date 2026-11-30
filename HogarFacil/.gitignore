@@ -1,3 +1,6 @@
 .env
 node_modules
 *.sqlite*
+cloud-sql-proxy*.exe
+cloud-sql-proxy
+application_default_credentials.json

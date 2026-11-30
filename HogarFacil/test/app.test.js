@@ -9,6 +9,7 @@ const port = 3317;
 const base = `http://127.0.0.1:${port}`;
 let server;
 let tempDir;
+let startupOutput = "";
 
 before(async () => {
   tempDir = await mkdtemp(path.join(os.tmpdir(), "hogarfacil-test-"));
@@ -25,19 +26,26 @@ before(async () => {
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
+  server.stdout.on("data", (chunk) => (startupOutput += chunk));
+  server.stderr.on("data", (chunk) => (startupOutput += chunk));
 
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 100; i++) {
     try {
       const response = await fetch(base + "/api/homes");
       if (response.ok) return;
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw Error("El servidor de pruebas no inició");
+  throw Error("El servidor de pruebas no inició:\n" + startupOutput);
 });
 
 after(async () => {
-  if (server && !server.killed) server.kill();
+  if (server && server.exitCode === null && server.signalCode === null) {
+    await new Promise((resolve) => {
+      server.once("exit", resolve);
+      server.kill();
+    });
+  }
   if (tempDir) await rm(tempDir, { recursive: true, force: true });
 });
 
