@@ -46,6 +46,38 @@ function note(m) {
   e.hidden = false;
   e.textContent = m;
 }
+const viewForHash = {
+  inicio: "inicio",
+  viviendas: "viviendas",
+  reels: "viviendas",
+  clima: "clima",
+  productos: "productos",
+  panel: "panel",
+  acerca: "acerca",
+};
+function routeView(scroll = true) {
+  const hash = location.hash.slice(1) || "inicio";
+  let view = viewForHash[hash] || "inicio";
+  if (view === "panel" && $("#panel").hidden) {
+    view = "inicio";
+    history.replaceState(null, "", location.pathname + location.search + "#inicio");
+  }
+  document.querySelectorAll(".page-view").forEach((page) => {
+    page.hidden = page.dataset.view !== view;
+  });
+  document.querySelectorAll("nav a[href^='#']").forEach((link) => {
+    const active = link.hash === "#" + hash ||
+      (link.hash === "#viviendas" && hash === "reels");
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  if (scroll) requestAnimationFrame(() => {
+    const target = hash === "reels" ? $("#reels") : null;
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+}
+window.addEventListener("hashchange", () => routeView());
 function modal(html) {
   $("#content").innerHTML = html;
   $("#feedback").textContent = "";
@@ -653,6 +685,7 @@ async function start() {
     report(Error("No se pudo iniciar la protección de seguridad."));
   }
   await sessionState();
+  routeView(false);
   await catalog();
   if (!navigator.onLine)
     note("Modo sin conexión · Catálogo guardado en este dispositivo.");

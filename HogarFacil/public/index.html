@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#053449" />
+    <meta name="theme-color" content="#063449" />
+    <meta name="description" content="Explora viviendas en Ciudad Juárez, filtra opciones y contacta con la inmobiliaria." />
     <title>HogarFácil · Vivienda en Ciudad Juárez</title>
     <link rel="icon" href="/img/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -16,32 +17,42 @@
         <a class="brand" href="#inicio"
           ><img src="/img/icon-192.png" alt="" />HogarFácil</a
         >
-        <nav>
+        <nav aria-label="Navegación principal">
           <a href="#inicio">Inicio</a><a href="#viviendas">Viviendas</a
-          ><a href="#reels">Recorridos</a><a href="#productos">Productos</a><a href="#acerca">Acerca de</a
+          ><a href="#reels">Recorridos</a><a href="#clima">Clima</a><a href="#productos">Planes</a><a href="#acerca">Acerca de</a
           ><a id="panelLink" hidden href="#panel">Mi panel</a>
         </nav>
         <button id="account">Ingresar</button>
       </div>
     </header>
-    <main>
+    <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+    <main id="mainContent">
+      <div class="page-view" data-view="inicio">
       <section id="inicio">
         <div class="hero">
-          <small>VIVIENDA LOCAL · CIUDAD JUÁREZ</small>
-          <h1>Tu próximo hogar,<br />más cerca.</h1>
+          <span class="eyebrow">VIVIENDA LOCAL <i></i> CIUDAD JUÁREZ</span>
+          <h1>Un lugar para<br /><em>empezar de nuevo.</em></h1>
           <p>
-            Explora viviendas en venta o renta según tu presupuesto.
-            Consulta la disponibilidad con la inmobiliaria.
+            Encuentra opciones de venta o renta, compara lo que importa y habla
+            directamente con quien publica cada vivienda.
           </p>
           <div class="hero-actions">
-            <a class="cta" href="#viviendas">Explorar viviendas</a>
-            <a class="cta cta-secondary" href="#productos">Publicar anuncio</a>
+            <a class="cta" href="#viviendas">Explorar viviendas <span aria-hidden="true">↗</span></a>
+            <a class="cta cta-secondary" href="#productos">Publicar un anuncio</a>
           </div>
+          <div class="hero-note"><span class="live-dot"></span> Catálogo local en Ciudad Juárez</div>
+        </div>
+        <div class="home-highlights" aria-label="Qué puedes hacer en HogarFácil">
+          <a class="highlight-card" href="#viviendas"><span class="highlight-number">01</span><span><strong>Busca a tu manera</strong><small>Filtra por zona, precio, operación y habitaciones.</small></span><b aria-hidden="true">↗</b></a>
+          <a class="highlight-card" href="#reels"><span class="highlight-number">02</span><span><strong>Conoce cada espacio</strong><small>Explora las fichas y recorridos animados disponibles.</small></span><b aria-hidden="true">↗</b></a>
+          <a class="highlight-card" href="#clima"><span class="highlight-number">03</span><span><strong>Planea tu visita</strong><small>Consulta el pronóstico local al iniciar sesión.</small></span><b aria-hidden="true">↗</b></a>
         </div>
       </section>
-      <p id="notice" role="status" hidden></p>
+      </div>
+      <div class="page-view" data-view="viviendas" hidden>
       <section id="viviendas">
-        <h2>Encuentra una vivienda</h2>
+        <div class="view-heading"><div><span class="eyebrow">CATÁLOGO LOCAL</span><h1>Encuentra tu espacio.</h1><p>Explora opciones disponibles y afina la búsqueda con los filtros.</p></div><span class="view-stamp">HOGARFÁCIL <b>·</b> JUÁREZ</span></div>
+        <h2>Opciones disponibles</h2>
         <p>
           Catálogo piloto con propiedades ilustrativas. Precios en pesos
           mexicanos.
@@ -95,25 +106,34 @@
         <p>Explora las viviendas destacadas en formato vertical y abre su ficha para consultar detalles.</p>
         <div id="homeReels" class="home-reels" aria-label="Recorridos animados de viviendas"></div>
       </section>
+      </div>
+      <div class="page-view" data-view="clima" hidden>
       <section id="clima">
-        <h2>Clima para tu próxima visita</h2>
+        <div class="view-heading"><div><span class="eyebrow">ANTES DE SALIR</span><h1>El clima en tu visita.</h1><p>Revisa el pronóstico local con la ubicación de tu dispositivo.</p></div><span class="view-stamp">OPENWEATHER <b>·</b> LOCAL</span></div>
+        <h2>Pronóstico local</h2>
         <p id="weather">
           Inicia sesión para ver el pronóstico local de OpenWeather.
         </p>
         <div class="weather" id="forecast"></div>
         <button id="retry" hidden>Consultar con mi ubicación</button>
       </section>
+      </div>
+      <div class="page-view" data-view="productos" hidden>
       <section id="productos">
+        <div class="view-heading"><div><span class="eyebrow">PARA INMOBILIARIAS</span><h1>Haz visible tu anuncio.</h1><p>Consulta los planes disponibles para publicar viviendas.</p></div><span class="view-stamp">PLANES <b>·</b> 30 DÍAS</span></div>
         <small>PARA INMOBILIARIAS</small>
-        <h2>Planes de publicación</h2>
+        <h2>Elige un plan</h2>
         <p>
           Acceso por 30 días mediante pago único en PayPal Sandbox. Tarifas
           académicas de prueba. La búsqueda de vivienda es gratuita.
         </p>
         <div id="plans" class="grid"></div>
       </section>
+      </div>
+      <div class="page-view" data-view="panel" hidden>
       <section id="panel" hidden>
-        <h2>Panel inmobiliario</h2>
+        <div class="view-heading"><div><span class="eyebrow">ESPACIO DE AGENCIA</span><h1>Tu panel de control.</h1><p>Administra anuncios, consultas y material promocional.</p></div><span class="view-stamp">MI PANEL <b>·</b> PRIVADO</span></div>
+        <h2>Anuncios y consultas</h2>
         <p id="planStatus"></p>
         <form id="listing" class="filters">
           <input name="id" type="hidden" /><label
@@ -166,9 +186,12 @@
         <h3>Consultas recibidas</h3>
         <div id="leads"></div>
       </section>
+      </div>
+      <div class="page-view" data-view="acerca" hidden>
       <section id="acerca">
+        <div class="view-heading"><div><span class="eyebrow">CERCA DE CASA</span><h1>HogarFácil, en Juárez.</h1><p>Una iniciativa local para acercar personas y opciones de vivienda.</p></div><span class="view-stamp">ACERCA DE <b>·</b> HOGARFÁCIL</span></div>
         <small>ACERCA DE</small>
-        <h2>HogarFácil en Ciudad Juárez</h2>
+        <h2>Quiénes somos</h2>
         <div class="about">
           <div>
             <h3>Misión</h3>
@@ -195,6 +218,7 @@
           ></iframe>
         </div>
       </section>
+      </div>
     </main>
     <footer>
       HogarFácil · Proyecto académico UTCJ · IDSM41

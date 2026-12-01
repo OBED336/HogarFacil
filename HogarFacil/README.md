@@ -166,4 +166,7 @@ Ejecuta `npm test`. Las pruebas usan una base SQLite temporal, sin modificar MyS
 #COMANDO PARA INICIARLO
 docker compose --file compose.yaml --file compose.local.yaml up -d db
 
+en otra
+ .\cloud-sql-proxy.x64.exe --auto-iam-authn --port 5432 hogarfacil-8deba:us-central1:hogarfacil-db
+
 npm start

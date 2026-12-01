@@ -1,4 +1,4 @@
-const cacheName = "hogarfacil-v5",
+const cacheName = "hogarfacil-v6",
   shell = [
     "/",
     "/app.js",
