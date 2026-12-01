@@ -46,7 +46,15 @@ after(async () => {
       server.kill();
     });
   }
-  if (tempDir) await rm(tempDir, { recursive: true, force: true });
+  // En Windows el archivo SQLite puede tardar en liberarse: se reintenta y,
+  // si sigue bloqueado, se deja en la carpeta temporal sin fallar la prueba.
+  if (tempDir)
+    await rm(tempDir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 200,
+    }).catch(() => {});
 });
 
 test("sirve la aplicación y catálogos públicos", async () => {

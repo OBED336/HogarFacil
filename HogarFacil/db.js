@@ -69,8 +69,9 @@ async function init() {
     orders:
       "id VARCHAR(64) PRIMARY KEY, agency VARCHAR(40), product VARCHAR(32), price INT, state VARCHAR(20), expires BIGINT",
   };
-  if (provider !== "postgres" && provider !== "sqlconnect")
-    for (const [t, def] of Object.entries(definitions))
+  // CREATE TABLE IF NOT EXISTS es válido en MySQL, SQLite y PostgreSQL.
+  // Si SQL Connect ya creó las tablas, la instrucción no las modifica.
+  for (const [t, def] of Object.entries(definitions))
       await run("CREATE TABLE IF NOT EXISTS " + t + " (" + def + ")");
   const insert = demo ? "INSERT OR IGNORE" : "INSERT IGNORE";
   for (const item of plans)

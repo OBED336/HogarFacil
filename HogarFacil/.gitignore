@@ -4,3 +4,4 @@ node_modules
 cloud-sql-proxy*.exe
 cloud-sql-proxy
 application_default_credentials.json
+dataconnect-generated

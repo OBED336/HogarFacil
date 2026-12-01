@@ -1,1 +1,17 @@
-{"id":"/","name":"HogarFácil · Vivienda local","short_name":"HogarFácil","start_url":"/","scope":"/","display":"standalone","background_color":"#f7f8f4","theme_color":"#053449","icons":[{"src":"/img/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/img/icon-512.png","sizes":"512x512","type":"image/png"}]}
+{
+  "id": "/",
+  "name": "HogarFácil · Vivienda local",
+  "short_name": "HogarFácil",
+  "description": "Busca vivienda en Ciudad Juárez, consulta el clima de tu zona y contrata planes de publicación.",
+  "lang": "es-MX",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f7f8f4",
+  "theme_color": "#053449",
+  "icons": [
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

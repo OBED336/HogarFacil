@@ -125,6 +125,7 @@ function auth(register = false) {
       const result = await api(register ? "register" : "login", d);
       if (register) {
         auth();
+        $("#auth").elements.email.value = d.email;
         $("#feedback").textContent =
           "Cuenta creada. Ingresa con tus credenciales.";
         return;
@@ -659,49 +660,61 @@ $("#leads").onclick = async (e) => {
       report(err);
     }
 };
+async function showForecast(lat, lon, source) {
+  const status = $("#weather");
+  try {
+    const d = await api("weather?lat=" + lat + "&lon=" + lon);
+    status.textContent =
+      "Pronóstico para " + d.city + " · " + source + " · hora local del dispositivo";
+    $("#forecast").innerHTML = d.forecast
+      .map(
+        (x) =>
+          '<div class="card pad"><b>' +
+          new Date(x.time * 1000).toLocaleTimeString("es-MX", {
+            hour: "2-digit",
+            minute: "2-digit",
+          }) +
+          '</b><br><img alt="' +
+          esc(x.description) +
+          '" src="/img/clima/' +
+          encodeURIComponent(x.icon) +
+          '.png">' +
+          Math.round(x.temp) +
+          " °C<br>" +
+          esc(x.description) +
+          "</div>",
+      )
+      .join("");
+  } catch (err) {
+    status.textContent = err.message;
+  }
+}
+async function weatherByIp() {
+  const status = $("#weather");
+  status.textContent = "GPS no disponible. Calculando ubicación aproximada por IP…";
+  try {
+    const r = await fetch("https://get.geojs.io/v1/ip/geo.json", {
+      signal: AbortSignal.timeout(8000),
+    });
+    const g = await r.json();
+    const lat = Number(g.latitude),
+      lon = Number(g.longitude);
+    if (!r.ok || !Number.isFinite(lat) || !Number.isFinite(lon)) throw Error();
+    await showForecast(lat, lon, "ubicación aproximada por IP");
+  } catch {
+    status.textContent =
+      "Ubicación no disponible. Activa el permiso de ubicación para consultar el clima.";
+  }
+}
 function weather() {
   const status = $("#weather");
   $("#forecast").innerHTML = "";
-  if (!navigator.geolocation) {
-    status.textContent = "GPS no disponible en este navegador.";
-    return;
-  }
+  if (!navigator.geolocation) return weatherByIp();
   status.textContent = "Esperando permiso de ubicación…";
   navigator.geolocation.getCurrentPosition(
-    async (pos) => {
-      try {
-        const d = await api(
-          "weather?lat=" + pos.coords.latitude + "&lon=" + pos.coords.longitude,
-        );
-        status.textContent =
-          "Pronóstico para " + d.city + " · hora local del dispositivo";
-        $("#forecast").innerHTML = d.forecast
-          .map(
-            (x) =>
-              '<div class="card pad"><b>' +
-              new Date(x.time * 1000).toLocaleTimeString("es-MX", {
-                hour: "2-digit",
-                minute: "2-digit",
-              }) +
-              '</b><br><img alt="' +
-              esc(x.description) +
-              '" src="/img/clima/' +
-              encodeURIComponent(x.icon) +
-              '.png">' +
-              Math.round(x.temp) +
-              " °C<br>" +
-              esc(x.description) +
-              "</div>",
-          )
-          .join("");
-      } catch (err) {
-        status.textContent = err.message;
-      }
-    },
-    () => {
-      status.textContent =
-        "Ubicación no disponible. Activa el permiso para consultar el clima.";
-    },
+    (pos) =>
+      showForecast(pos.coords.latitude, pos.coords.longitude, "ubicación por GPS"),
+    () => weatherByIp(),
     { timeout: 12000 },
   );
 }

@@ -37,13 +37,14 @@ app.use((req, res, next) => {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "geolocation=(self)",
     "Content-Security-Policy":
-      "default-src 'self'; base-uri 'self'; frame-src https://www.openstreetmap.org; img-src 'self' data:; script-src 'self'; style-src 'self'",
+      "default-src 'self'; base-uri 'self'; connect-src 'self' https://get.geojs.io; frame-src https://www.openstreetmap.org; img-src 'self' data:; script-src 'self'; style-src 'self'",
   });
   if (production)
     res.set("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
   next();
 });
 app.use(express.static(__dirname + "/public"));
+app.get("/api/health", (req, res) => res.json({ ok: true }));
 function fail(status, message) {
   throw Object.assign(new Error(message), { status });
 }
@@ -587,7 +588,10 @@ app.post("/api/orders", async (req, res) => {
       clean(req.body.product, 32),
     ]);
   if (!p) fail(404, "Producto desconocido");
-  const origin = process.env.PUBLIC_URL || "http://localhost:3001";
+  const origin =
+    process.env.PUBLIC_URL ||
+    process.env.RENDER_EXTERNAL_URL ||
+    "http://localhost:3001";
   const order = await pp(
     "/v2/checkout/orders",
     {
@@ -622,7 +626,10 @@ app.post("/api/paypal/demo-order", (req, res, next) =>
   limit(req, res, next, 5, 10 * 60 * 1000),
 );
 app.post("/api/paypal/demo-order", async (req, res) => {
-  const origin = process.env.PUBLIC_URL || "http://localhost:3001";
+  const origin =
+    process.env.PUBLIC_URL ||
+    process.env.RENDER_EXTERNAL_URL ||
+    "http://localhost:3001";
   const order = await pp(
     "/v2/checkout/orders",
     {

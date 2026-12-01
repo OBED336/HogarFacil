@@ -149,6 +149,19 @@ Con Docker Desktop iniciado, configura en `.env` `LOCAL_DEMO=0`, `DATABASE_URL`,
 3. Ejecuta docker compose up -d --build y docker compose ps. Compose configura MySQL, el backend y Caddy. La configuración del contenedor usa MySQL y el dominio HTTPS. Caddy solicita el certificado para el dominio.
 4. Abre https://TU-DOMINIO desde otro dispositivo. Registra el enlace exacto y la fecha de revisión docente en el reporte. docker compose logs app web permite revisar problemas. Los datos de MySQL se conservan en el volumen mysql_data. Las sesiones de este prototipo se reinician con el proceso Node.
 
+## Publicar en Render (HTTPS gratuito)
+El archivo `render.yaml` de la raíz del repositorio crea el servicio web y una base PostgreSQL gratuita.
+1. Entra a https://render.com e inicia sesión con GitHub.
+2. Elige New > Blueprint y selecciona este repositorio. Render detecta `render.yaml`.
+3. Cuando lo solicite, captura `OPENWEATHER_API_KEY`, `PAYPAL_CLIENT_ID` y `PAYPAL_SECRET` (Sandbox). `SESSION_SECRET` y `DATABASE_URL` se generan solos.
+4. Pulsa Apply y espera a que el servicio aparezca como Live. El enlace tiene la forma `https://hogarfacil-xxxx.onrender.com`.
+5. Las tablas y los datos de muestra se crean al arrancar. PayPal regresa automáticamente a la URL pública de Render.
+
+Notas: el plan gratuito se suspende tras 15 minutos sin visitas y tarda cerca de un minuto en despertar; abre el enlace un momento antes de la revisión. La base gratuita de Render vence 30 días después de crearse.
+
+## Geolocalización
+Al iniciar sesión se solicita el GPS del navegador. Si el permiso se niega o el GPS no responde, la app calcula una ubicación aproximada por IP (get.geojs.io) y consulta el clima con esas coordenadas.
+
 ## Evidencias para Teams
 Registro, inicio de sesión, pronóstico con iconos, catálogo, pago Sandbox confirmado, instalación en Chrome o Edge y prueba de recarga offline. Oculta credenciales e identificadores de pago. El modo offline permite consultar el último catálogo descargado; autenticación, mensajes, pagos y clima requieren conexión. Para probarlo abre el sitio con red, espera que el service worker controle la página, activa Offline en DevTools y recarga. Usa la opción de instalación del navegador y abre la PWA desde su icono. La entrega individual es RAU2_APLWEBPROG.PDF.
 
