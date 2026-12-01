@@ -19,7 +19,7 @@
         >
         <nav aria-label="Navegación principal">
           <a href="#inicio">Inicio</a><a href="#viviendas">Viviendas</a
-          ><a href="#reels">Recorridos</a><a href="#clima">Clima</a><a href="#productos">Planes</a><a href="#acerca">Acerca de</a
+          ><a href="#reels">Recorridos</a><a href="#clima">Clima</a><a href="#productos">Planes</a><a href="#pagos">PayPal demo</a><a href="#acerca">Acerca de</a
           ><a id="panelLink" hidden href="#panel">Mi panel</a>
         </nav>
         <button id="account">Ingresar</button>
@@ -129,6 +129,37 @@
         </p>
         <div id="plans" class="grid"></div>
       </section>
+      </div>
+      <div class="page-view" data-view="pagos" hidden>
+        <section class="payment-intro">
+          <div class="view-heading"><div><span class="eyebrow">PRUEBA TÉCNICA</span><h1>Checkout de PayPal.</h1><p>Prueba el proceso de pago Sandbox con una compra de demostración.</p></div><span class="view-stamp">SIN CARGO REAL <b>·</b> $10 MXN</span></div>
+        </section>
+        <section id="paypalDemoConnection" class="paypal-demo-connection checking" aria-live="polite" aria-atomic="true">
+          <span class="paypal-demo-dot" aria-hidden="true"></span>
+          <div><strong id="paypalDemoConnectionTitle">Verificando PayPal Sandbox…</strong><span id="paypalDemoConnectionMessage">Comprobando las credenciales configuradas en el servidor.</span></div>
+          <button id="verifyPaypalDemo" class="light" type="button">Verificar ahora</button>
+        </section>
+        <section class="payment-section" aria-labelledby="paymentTitle">
+          <div class="payment-copy">
+            <span class="payment-eyebrow">PAGO SEGURO · PAYPAL SANDBOX</span>
+            <h2 id="paymentTitle">Pago de demostración</h2>
+            <p>Completa un pago de prueba de principio a fin. No activa anuncios ni servicios y no se realizará un cargo real.</p>
+            <div class="payment-assurances">
+              <span><b aria-hidden="true">✓</b> Pago procesado por PayPal</span>
+              <span><b aria-hidden="true">✓</b> Credenciales protegidas en el servidor</span>
+              <span><b aria-hidden="true">✓</b> Entorno Sandbox</span>
+            </div>
+          </div>
+          <article class="payment-card" aria-label="Resumen del pago de demostración">
+            <div class="payment-card-heading"><span class="payment-product-icon" aria-hidden="true">⌂</span><span><small>HOGARFÁCIL</small><strong>Pago de demostración</strong></span><span class="payment-test-badge">PRUEBA</span></div>
+            <div class="payment-line"><span>Checkout de prueba</span><strong>$10.00 MXN</strong></div>
+            <div class="payment-total"><span>Total · pago único</span><strong>$10 <small>MXN</small></strong></div>
+            <button id="startPaypalDemo" class="paypal-checkout-button" type="button">Pagar con PayPal Sandbox</button>
+            <p id="paypalDemoMessage" class="payment-message" role="status" aria-live="polite">Pago de prueba únicamente.</p>
+            <small class="payment-footnote">Esta compra no activa anuncios, planes ni servicios.</small>
+          </article>
+          <div id="paypalDemoResult" class="payment-result" role="status" aria-live="polite" hidden></div>
+        </section>
       </div>
       <div class="page-view" data-view="panel" hidden>
       <section id="panel" hidden>

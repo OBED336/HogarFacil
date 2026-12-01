@@ -23,7 +23,7 @@ const money = (n) =>
     currency: "MXN",
     maximumFractionDigits: 0,
   }).format(n);
-async function api(path, data) {
+async function api(path, data, retriedCsrf = false) {
   const r = await fetch(
     "/api/" + path,
     data
@@ -38,6 +38,20 @@ async function api(path, data) {
       : {},
   );
   const v = await r.json();
+  if (
+    !r.ok &&
+    data &&
+    !retriedCsrf &&
+    r.status === 403 &&
+    v.error === "Solicitud de seguridad rechazada"
+  ) {
+    const csrfResponse = await fetch("/api/csrf", { cache: "no-store" });
+    const csrf = await csrfResponse.json();
+    if (csrfResponse.ok && csrf.token) {
+      csrfToken = csrf.token;
+      return api(path, data, true);
+    }
+  }
   if (!r.ok) throw Error(v.error || "No se completó la operación");
   return v;
 }
@@ -52,6 +66,7 @@ const viewForHash = {
   reels: "viviendas",
   clima: "clima",
   productos: "productos",
+  pagos: "pagos",
   panel: "panel",
   acerca: "acerca",
 };
@@ -332,6 +347,91 @@ $("#plans").onclick = (e) => {
     }
   };
 };
+function paypalDemoMessage(message, error = false) {
+  const element = $("#paypalDemoMessage");
+  element.textContent = message;
+  element.classList.toggle("error", error);
+}
+function paypalDemoResult(message, error = false) {
+  const element = $("#paypalDemoResult");
+  element.hidden = false;
+  element.className = "payment-result" + (error ? " error" : "");
+  element.textContent = message;
+}
+$("#startPaypalDemo").onclick = async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  paypalDemoMessage("Creando una orden segura en PayPal Sandbox…");
+  try {
+    const order = await api("paypal/demo-order", {});
+    const approval = new URL(order.approveUrl);
+    if (approval.protocol !== "https:" || approval.hostname !== "www.sandbox.paypal.com")
+      throw Error("El enlace de aprobación de PayPal no es válido.");
+    location.assign(approval.href);
+  } catch (error) {
+    paypalDemoMessage(error.message, true);
+    button.disabled = false;
+  }
+};
+async function verifyPaypalDemo() {
+  const banner = $("#paypalDemoConnection");
+  const button = $("#startPaypalDemo");
+  banner.className = "paypal-demo-connection checking";
+  $("#paypalDemoConnectionTitle").textContent = "Verificando PayPal Sandbox…";
+  $("#paypalDemoConnectionMessage").textContent = "Comprobando las credenciales configuradas en el servidor.";
+  button.disabled = true;
+  try {
+    const status = await api("paypal/demo-status");
+    if (!status.configured) {
+      banner.className = "paypal-demo-connection disconnected";
+      $("#paypalDemoConnectionTitle").textContent = "PayPal Sandbox no está configurado";
+      $("#paypalDemoConnectionMessage").textContent = "Configura PAYPAL_CLIENT_ID y PAYPAL_SECRET en el servidor.";
+      paypalDemoMessage("Faltan las credenciales de PayPal Sandbox.", true);
+      return false;
+    }
+    if (!status.connected) throw Error("PayPal rechazó las credenciales o no está disponible.");
+    banner.className = "paypal-demo-connection connected";
+    $("#paypalDemoConnectionTitle").textContent = "PayPal Sandbox conectado";
+    $("#paypalDemoConnectionMessage").textContent = "Credenciales aceptadas. Este pago es de prueba y no genera cargos reales.";
+    button.disabled = false;
+    paypalDemoMessage("Puedes iniciar el pago de demostración.");
+    return true;
+  } catch (error) {
+    banner.className = "paypal-demo-connection error";
+    $("#paypalDemoConnectionTitle").textContent = "No se pudo confirmar PayPal Sandbox";
+    $("#paypalDemoConnectionMessage").textContent = error.message;
+    paypalDemoMessage(error.message, true);
+    return false;
+  }
+}
+$("#verifyPaypalDemo").onclick = verifyPaypalDemo;
+async function handlePaypalDemoReturn() {
+  const params = new URLSearchParams(location.search);
+  const action = params.get("paypal");
+  if (!["return", "cancel"].includes(action)) return;
+  const orderId = params.get("token");
+  location.hash = "#pagos";
+  routeView(false);
+  history.replaceState(null, "", location.pathname + "#pagos");
+  if (!orderId) {
+    paypalDemoResult("PayPal no devolvió el número de la orden.", true);
+    return;
+  }
+  try {
+    if (action === "cancel") {
+      await api("paypal/demo-order/" + encodeURIComponent(orderId) + "/cancel", {});
+      paypalDemoResult("Cancelaste el pago de prueba. No se realizó ningún cargo.");
+      return;
+    }
+    paypalDemoMessage("Confirmando el pago con PayPal Sandbox…");
+    const result = await api("paypal/demo-order/" + encodeURIComponent(orderId) + "/capture", {});
+    paypalDemoResult("¡Pago de prueba completado! PayPal confirmó $" + result.amount + " MXN.");
+    paypalDemoMessage("Transacción confirmada en PayPal Sandbox.");
+  } catch (error) {
+    paypalDemoResult(error.message, true);
+    paypalDemoMessage(error.message, true);
+  }
+}
 async function panel() {
   const p = await api("panel");
   inventory = p.homes;
@@ -687,6 +787,8 @@ async function start() {
   await sessionState();
   routeView(false);
   await catalog();
+  await verifyPaypalDemo();
+  await handlePaypalDemoReturn();
   if (!navigator.onLine)
     note("Modo sin conexión · Catálogo guardado en este dispositivo.");
   if (me && navigator.onLine) weather();

@@ -31,7 +31,14 @@ npm run check:firebase
 npm start
 ```
 
-El primer comando debe confirmar la conexión y mostrar conteos de las cinco tablas; el segundo inicia el sitio en `http://localhost:3001`. La sección siguiente explica cómo preparar los permisos y `.env` en una computadora nueva.
+`npm run check:firebase` debe confirmar la conexión y mostrar conteos de las cinco tablas. Solo después inicia `npm start` en esa terminal y abre `http://localhost:3001`. Mantén abierta la terminal del proxy mientras uses la aplicación. No inicies a la vez MySQL de Docker cuando el `.env` apunta a PostgreSQL.
+
+#### Diagnóstico de conexión
+
+- `ECONNREFUSED` al iniciar suele indicar que no hay un proxy escuchando en `127.0.0.1:5432`. Inicia el comando del Cloud SQL Auth Proxy en una terminal propia y mantenla abierta.
+- Si `npm start` muestra `HogarFácil listo` y luego aparece `ECONNRESET`, ejecuta `npm run check:firebase` en otra terminal. Si confirma la conexión, revisa la ruta que ahora acompaña el error en la consola de Express, por ejemplo `ECONNRESET en GET /api/...`; el fallo ocurrió durante esa solicitud y no en la conexión inicial de SQL Connect.
+- Los mensajes `client closed the connection` del proxy pueden aparecer al cerrarse las conexiones del cliente. Si registra `failed to connect to instance`, repite `npm run check:firebase`; si falla, comprueba que el proxy siga activo y revisa permisos IAM y el correo configurado en `DATABASE_URL`.
+- Para SQL Connect, usa `LOCAL_DEMO=0`, `DB_PROVIDER=postgres` y `DATABASE_URL` con el correo IAM URL-encoded (`@` como `%40`), host `127.0.0.1`, puerto del proxy y base `hogarfacil`. No añadas contraseña con `--auto-iam-authn`.
 
 ### A. Permitir que otro colaborador acceda (lo hace el administrador)
 
@@ -132,7 +139,7 @@ Con Docker Desktop iniciado, configura en `.env` `LOCAL_DEMO=0`, `DATABASE_URL`,
 - OpenWeather: activa una clave con acceso al pronóstico de cinco días en intervalos de tres horas y configura OPENWEATHER_API_KEY. Al iniciar sesión concede ubicación. La aplicación usa cuatro periodos del pronóstico en español. La acción de reintento permite volver a solicitar GPS.
 - OpenAI: crea una clave de API y configura OPENAI_API_KEY. También puedes cambiar OPENAI_MODEL (gpt-4o-mini por defecto). El agente usa únicamente el catálogo disponible y mantiene la clave fuera del navegador.
 - Ollama: Docker Compose ejecuta el modelo local llama3.2:3b por defecto y descarga el modelo al iniciar. No necesitas clave para usar este modo. Puedes cambiar OLLAMA_MODEL en .env. Si configuraste OPENAI_API_KEY, el agente utilizará OpenAI en lugar de Ollama.
-- PayPal Developer: crea una app Sandbox de vendedor y configura PAYPAL_CLIENT_ID y PAYPAL_SECRET. Usa una cuenta Personal Sandbox diferente del vendedor para autorizar. PUBLIC_URL debe coincidir exactamente con el origen desde el que se abre la PWA. Regresa por el enlace de PayPal para que Express capture la orden y active el plan. Los cobros son únicos por periodos de 30 días. Un nuevo pago inicia un periodo nuevo y sustituye el plan activo.
+- PayPal Developer: crea una app Sandbox de vendedor y configura `PAYPAL_CLIENT_ID` y `PAYPAL_SECRET`. Usa una cuenta Personal Sandbox diferente del vendedor para autorizar. `PUBLIC_URL` debe coincidir exactamente con el origen desde el que se abre la PWA. En Planes, Express captura la orden y activa el plan por 30 días. PayPal demo verifica la conexión y procesa un pago de prueba fijo de $10 MXN; no activa anuncios ni servicios. Ambas opciones son Sandbox y no representan cargos reales.
 - OpenStreetMap: el mapa de Acerca de muestra la zona de servicio. Los datos de contacto son ficticios.
 - Configura las variables únicamente en el servidor. Reinicia después de modificarlas.
 
@@ -162,11 +169,21 @@ Ejecuta `npm test`. Las pruebas usan una base SQLite temporal, sin modificar MyS
 - Manifest, Service Worker, iconos y caché permiten instalación y uso offline del catálogo.
 - Docker Compose publica la aplicación por HTTPS con Caddy.
 - Las operaciones POST usan un token CSRF y existe un límite básico de intentos de inicio de sesión y registro.
+## Secuencia recomendada para SQL Connect en Windows
 
-#COMANDO PARA INICIARLO
-docker compose --file compose.yaml --file compose.local.yaml up -d db
+En PowerShell, desde la carpeta que contiene `package.json`, deja el proxy corriendo en una primera terminal:
 
-en otra
- .\cloud-sql-proxy.x64.exe --auto-iam-authn --port 5432 hogarfacil-8deba:us-central1:hogarfacil-db
+```powershell
+.\cloud-sql-proxy.x64.exe --auto-iam-authn --port 5432 hogarfacil-8deba:us-central1:hogarfacil-db
+```
 
+Cuando indique que está escuchando, abre una segunda terminal en la misma carpeta:
+
+```powershell
+npm run check:firebase
 npm start
+```
+
+`npm run check:firebase` debe confirmar la conexión y mostrar conteos de las cinco tablas. Después `npm start` inicia el sitio en `http://localhost:3001`. Mantén abierta la terminal del proxy. No ejecutes `docker compose ... up -d db` en este flujo: ese comando es solo para MySQL local y no se necesita para SQL Connect.
+
+Si aparece `ECONNREFUSED`, comprueba que el proxy esté escuchando en `127.0.0.1:5432`. Si aparece `ECONNRESET` después de `HogarFácil listo`, ejecuta otra vez `npm run check:firebase`. Si conecta, revisa la ruta que Express imprime junto al error para localizar la solicitud interrumpida.

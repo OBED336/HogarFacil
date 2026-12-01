@@ -50,6 +50,7 @@ function fail(status, message) {
 const one = async (sql, args) => (await rows(sql, args))[0];
 const clean = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 app.get("/api/csrf", (req, res) => {
+  res.set("Cache-Control", "no-store");
   req.session.csrf ||= crypto.randomBytes(32).toString("hex");
   res.json({ token: req.session.csrf });
 });
@@ -512,6 +513,10 @@ app.get("/api/weather", async (req, res) => {
   });
 });
 const paypal = "https://api-m.sandbox.paypal.com";
+const paypalDemoAmount = "10.00";
+const paypalDemoOrders = new Map();
+let paypalDemoStatus = null;
+let paypalDemoStatusCheck = null;
 async function pp(path, body, key) {
   if (!process.env.PAYPAL_CLIENT_ID || !process.env.PAYPAL_SECRET)
     fail(503, "Configura las credenciales Sandbox para iniciar el pago.");
@@ -540,6 +545,42 @@ async function pp(path, body, key) {
     );
   return r.json();
 }
+app.get("/api/paypal/demo-status", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!process.env.PAYPAL_CLIENT_ID || !process.env.PAYPAL_SECRET)
+    return res.json({ configured: false, connected: false });
+  if (paypalDemoStatus && Date.now() - paypalDemoStatus.checkedAt < 30_000)
+    return res.json(paypalDemoStatus);
+  if (!paypalDemoStatusCheck) {
+    paypalDemoStatusCheck = (async () => {
+      let connected = false;
+      try {
+        const response = await fetch(paypal + "/v1/oauth2/token", {
+          method: "POST",
+          headers: {
+            Authorization: "Basic " + Buffer.from(
+              process.env.PAYPAL_CLIENT_ID + ":" + process.env.PAYPAL_SECRET,
+            ).toString("base64"),
+          },
+          body: new URLSearchParams({ grant_type: "client_credentials" }),
+          signal: AbortSignal.timeout(10000),
+        });
+        connected = response.ok && Boolean((await response.json()).access_token);
+      } catch (error) {
+        console.error("No se pudo verificar PayPal Sandbox:", error.name);
+      }
+      paypalDemoStatus = { configured: true, connected, checkedAt: Date.now() };
+      return paypalDemoStatus;
+    })();
+  }
+  const check = paypalDemoStatusCheck;
+  try {
+    const result = await check;
+    res.json(result);
+  } finally {
+    if (paypalDemoStatusCheck === check) paypalDemoStatusCheck = null;
+  }
+});
 app.post("/api/orders", async (req, res) => {
   const u = await user(req, "Inmobiliaria"),
     p = await one("SELECT * FROM products WHERE id=?", [
@@ -576,6 +617,66 @@ app.post("/api/orders", async (req, res) => {
     0,
   ]);
   res.json({ url });
+});
+app.post("/api/paypal/demo-order", (req, res, next) =>
+  limit(req, res, next, 5, 10 * 60 * 1000),
+);
+app.post("/api/paypal/demo-order", async (req, res) => {
+  const origin = process.env.PUBLIC_URL || "http://localhost:3001";
+  const order = await pp(
+    "/v2/checkout/orders",
+    {
+      intent: "CAPTURE",
+      purchase_units: [{
+        description: "Pago de demostración HogarFácil (Sandbox)",
+        amount: { currency_code: "MXN", value: paypalDemoAmount },
+      }],
+      application_context: {
+        brand_name: "HogarFácil",
+        user_action: "PAY_NOW",
+        shipping_preference: "NO_SHIPPING",
+        return_url: origin + "/?paypal=return#pagos",
+        cancel_url: origin + "/?paypal=cancel#pagos",
+      },
+    },
+    id(),
+  );
+  const approveUrl = order.links?.find((link) => link.rel === "approve")?.href;
+  if (!order.id || !approveUrl) fail(502, "PayPal no devolvió una orden de prueba válida.");
+  for (const [orderId, pending] of paypalDemoOrders)
+    if (Date.now() - pending.createdAt > 20 * 60 * 1000)
+      paypalDemoOrders.delete(orderId);
+  paypalDemoOrders.set(order.id, { sessionId: req.sessionID, createdAt: Date.now() });
+  res.status(201).json({ approveUrl });
+});
+app.post("/api/paypal/demo-order/:id/capture", async (req, res) => {
+  const orderId = clean(req.params.id, 100);
+  const pending = paypalDemoOrders.get(orderId);
+  if (!/^[A-Z0-9]+$/.test(orderId) || !pending)
+    fail(404, "No se encontró la orden de demostración.");
+  if (pending.sessionId !== req.sessionID)
+    fail(403, "Esta orden pertenece a otra sesión.");
+  if (Date.now() - pending.createdAt > 20 * 60 * 1000) {
+    paypalDemoOrders.delete(orderId);
+    fail(410, "La orden de prueba venció. Inicia otra compra.");
+  }
+  const result = await pp(
+    "/v2/checkout/orders/" + encodeURIComponent(orderId) + "/capture",
+    {},
+    "hf-demo-" + orderId,
+  );
+  const capture = result.purchase_units?.[0]?.payments?.captures?.[0];
+  if (result.status !== "COMPLETED" || capture?.status !== "COMPLETED" ||
+      capture.amount?.currency_code !== "MXN" || capture.amount?.value !== paypalDemoAmount)
+    fail(502, "PayPal no confirmó el pago de demostración.");
+  paypalDemoOrders.delete(orderId);
+  res.json({ status: "COMPLETED", amount: paypalDemoAmount, captureId: capture.id });
+});
+app.post("/api/paypal/demo-order/:id/cancel", (req, res) => {
+  const orderId = clean(req.params.id, 100);
+  const pending = paypalDemoOrders.get(orderId);
+  if (pending?.sessionId === req.sessionID) paypalDemoOrders.delete(orderId);
+  res.json({ ok: true });
 });
 app.post("/api/orders/:id/capture", async (req, res) => {
   const u = await user(req, "Inmobiliaria"),
@@ -614,7 +715,8 @@ app.post("/api/orders/:id/capture", async (req, res) => {
   res.json({ message: "Pago Sandbox confirmado. Plan activo por 30 días." });
 });
 app.use((e, req, res, next) => {
-  if (!e.status) console.error(e.code || e.name);
+  if (!e.status)
+    console.error(`${e.code || e.name} en ${req.method} ${req.path}`);
   res
     .status(e.status || 500)
     .json({
